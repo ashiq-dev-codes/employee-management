@@ -1,0 +1,11 @@
+# OS / editors
+.DS_Store
+.idea/
+*.iml
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# backend/ and frontend/ keep their own .gitignore files from their generators
