@@ -30,24 +30,24 @@ When two of these pull in opposite directions, the higher one wins.
 
 ## Architecture: layered, feature-first
 
-Both apps are organised **by feature** (one backend module `Employee`, one Flutter feature `employees`), and each feature is split into layers with one job each. The backend uses **self-contained modules** (the epic_api module pattern I used at MVP, minus its weak spots); the Flutter app uses **clean DDD**. Full folder trees live in [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md).
+Both apps are organised **by feature** (one backend module `Employee`, one Flutter feature `employee`), and each feature is split into layers with one job each. The backend uses **self-contained modules** (the epic_api module pattern I used at MVP, minus its weak spots); the Flutter app uses the **zero_40_flutter feature structure** I use at MVP, with corextra models. Full folder trees live in [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md).
 
-| Job | Backend (Laravel modules) | Frontend (Flutter, clean DDD) |
+| Job | Backend (Laravel modules) | Frontend (Flutter, zero_40 structure) |
 | --- | --- | --- |
-| **Presentation:** HTTP or UI only, kept thin | `Controllers/`, `Resources/`, `Routes/` | `presentation/pages`, `presentation/widgets` |
-| **Business logic** | `Services/` (`EmployeeService`, `EmployeeTenurePolicy`) | `presentation/cubit` (UI flows), `domain/entities` |
-| **Contracts:** what a layer offers, as interfaces | `Repositories/Contracts`, `Services/Contracts` | `domain/repositories` (abstract interfaces) |
-| **Data access:** database or API | `Repositories/` | `data/repositories` |
-| **Data shapes** | `Models/` (Eloquent), `DTO/`, `Database/` (migration, factory, seeder) | `domain/entities`, `data/models` (JSON DTOs) |
-| **Wiring** | `Providers/EmployeeServiceProvider` | `injection_container.dart` + `employees_injection.dart` |
+| **Presentation:** HTTP or UI only, kept thin | `Controllers/`, `Resources/`, `Routes/` | `presentation/page`, `presentation/widget` |
+| **Business logic** | `Services/` (`EmployeeService`, `EmployeeTenurePolicy`) | `presentation/cubit` (`EmployeeListCubit`, `EmployeeFilterCubit`) |
+| **Contracts:** what a layer offers, as interfaces | `Repositories/Contracts`, `Services/Contracts` | `domain/repo`, `domain/data_source` (abstract classes) |
+| **Data access:** database or API | `Repositories/` | `data/repo_impl`, `data/data_source_impl` → `api` (Dio) |
+| **Data shapes** | `Models/` (Eloquent), `DTO/`, `Database/` (migration, factory, seeder) | `core/model/` (`EmployeeModel` with corextra's `CorextraJsonModel`), `core/enum/` |
+| **Wiring** | `Providers/EmployeeServiceProvider` | `injection_container.dart` + `employee_injection.dart` |
 
 Rules:
 
 - **One direction:** presentation → logic → data access. Data access never imports presentation.
-- **Depend on interfaces at layer boundaries.** Controllers get service interfaces, services get repository/policy interfaces, Cubits get the repository interface. Bindings live in one place per app.
+- **Depend on interfaces at layer boundaries.** Controllers get service interfaces, services get repository/policy interfaces, Cubits get the abstract repo. Bindings live in one place per app.
 - **The 5-year rule is pure and testable:** `EmployeeTenurePolicy` takes "today" as an argument, so tests pass any date.
 - **Only the files a feature needs.** No empty folders, no pass-through layers with nothing in them.
-- **A feature owns everything it needs.** Backend: all of it inside `app/Modules/<Module>/`, no global helpers or app-level models. Flutter: inside `features/<name>/`; only app setup lives in `core/` and truly reusable UI in `shared/`.
+- **A feature owns everything it needs.** Backend: all of it inside `app/Modules/<Module>/`, no global helpers or app-level models. Flutter: inside `feature/<name>/`, with models in `core/model/` (shared by features, as in zero_40); app setup lives in `core/` and truly reusable UI in `shared/`.
 
 ## Dependency policy
 

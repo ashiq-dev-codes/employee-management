@@ -30,7 +30,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [ ] ✍️ Read `docs/spec.md` top to bottom; change anything you disagree with **now**
 - [x] 🤖 Create the Laravel app in `backend/` (`composer create-project laravel/laravel backend`, Laravel 13.46)
 - [x] 🤖 Create the Flutter app in `frontend/` (`flutter create --org com.ashiq --project-name employee_management frontend`)
-- [x] 🤖 Agent rules: root, `backend/` and `frontend/` `AGENTS.md` (clean DDD + UI principles); `CLAUDE.md` files point to them
+- [x] 🤖 Agent rules: root, `backend/` and `frontend/` `AGENTS.md` (architecture + UI principles); `CLAUDE.md` files point to them
 - [x] ✍️ Create the GitHub repo (**public**): `ashiq-dev-codes/employee-management`
 - [x] 🤖 First commit (docs, agent rules, both fresh apps) and push over the `github-ashiqdev` SSH remote
 
@@ -40,7 +40,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 
 - Why SQLite as the default instead of MySQL, and what changes in `.env` to switch?
 - What's a "spec-driven approach", and where is ours?
-- Name the backend layers (epic_api modules) and the Flutter layers (clean DDD), and which way the dependencies point.
+- Name the backend layers (epic_api modules) and the Flutter layers (zero_40 structure), and which way the dependencies point.
 
 ## Phase 1 — Backend (~2 h)
 
@@ -80,16 +80,16 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 
 ## Phase 3 — Flutter app (~2 h)
 
-- [ ] 🤖 Packages: `flutter_bloc`, `get_it`, `dio`, `corextra`, `lucide_icons_flutter`, `device_preview` (+ `bloc_test` dev)
-- [ ] 🤖 App shell: `main.dart`, `injection_container.dart`, `root.dart`, `app.dart`, `core/config`, `core/network`
-- [ ] 🤖 Shared look: `AppColors` (incl. long-service green), `AppTheme` light/dark, `AppText`, spacing/duration constants
-- [ ] 🤖 Domain: `Employee` entity, `EmployeeRepository` interface
-- [ ] 🤖 Data: `EmployeeModel` DTO (`fromJson` → entity), `EmployeeRepositoryImpl` (Dio → `ApiException`)
-- [ ] 🤖 `EmployeesCubit`: load, refresh, filter, search; sealed states
-- [ ] 🤖 UI: summary header, legend, filter chips + search, `EmployeeCard` with badge, skeleton, empty / error views
-- [ ] 🤖 Responsive grid (1 / 2 / 3 columns, max width) and motion (staggered entrance, animated state changes, reduce-motion)
-- [ ] 🤖 Platform network access for local `http://` (macOS entitlement, iOS local networking, Android debug cleartext)
-- [ ] ✍️ Run against the local API on iOS simulator / macOS / Chrome; stop the server and check the error + Retry state
+- [x] 🤖 Packages: `flutter_bloc`, `get_it`, `dio`, `corextra`, `lucide_icons_flutter` (+ `bloc_test` dev). `device_preview` dropped: 3.0.0 doesn't compile for web
+- [x] 🤖 zero_40_flutter structure: `core/config` (`AppConfig`, `api`), `core/model`, `core/enum`, `feature/employee/{domain,data,presentation}`, `shared/`
+- [x] 🤖 Shared look: `AppColors`, `AppTheme` light/dark, `HighlightColors` (the green, per mode), `AppText`, constants
+- [x] 🤖 `EmployeeModel` with corextra's `CorextraJsonModel`; `EmployeeDataSource` + `EmployeeRepo` (abstract) and their impls; `ErrorHandler`
+- [x] 🤖 `EmployeeListCubit` (load, refresh that keeps the list) + `EmployeeFilterCubit` (chip, search); states with `CorextraDataClass`
+- [x] 🤖 UI: header + legend, counts, search + filter chips with counts, `EmployeeCard` with badge, skeleton, empty / no-matches / error views
+- [x] 🤖 Responsive grid (1 / 2 / 3 columns, max width, lazy rows) and motion (staggered entrance, count-up, animated state switch, reduce-motion)
+- [x] 🤖 Platform network access for local `http://` (macOS entitlement, iOS local networking, Android debug cleartext)
+- [x] 🤖 Checked in Chrome against the local API: desktop dark, phone light, tablet; filter, search, clear filters, server down → error → Retry
+- [ ] ✍️ Run it yourself on the iOS simulator / macOS; try 200% text size
 
 **Done when:** the list matches the API, highlighted rows are green with a badge, the error state works, and it looks right on a phone, a tablet and a wide window in light and dark mode.
 
@@ -98,8 +98,9 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - Why does the Android emulator need `10.0.2.2` instead of `127.0.0.1`?
 - Why a badge as well as the green colour?
 - Trace one tap on Retry from the button to the new list on screen.
-- Why is `EmployeeRepository` an interface in `domain/` while its implementation lives in `data/`?
-- Why are there no use-case classes in the Flutter app?
+- Why are `EmployeeRepo` and `EmployeeDataSource` abstract in `domain/` while their implementations live in `data/`?
+- What does `CorextraJsonModel` do for `EmployeeModel`, and what happens if the API sends `"is_active": "1"` or leaves a key out?
+- Why two cubits (list and filter) instead of one?
 
 ## Phase 4 — Flutter tests (~45 min)
 

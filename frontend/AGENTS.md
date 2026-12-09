@@ -1,105 +1,108 @@
 # Frontend — agent notes
 
-The Flutter app for Employee Management (package `employee_management`, org `com.ashiq`). It runs on iOS, Android, web and macOS; the demo targets the iOS simulator, macOS and Chrome. Read [../AGENTS.md](../AGENTS.md) first (principles, clean DDD layers, git rules); this file adds frontend conventions.
+The Flutter app for Employee Management (package `employee_management`). It runs on iOS, Android, web and macOS; the demo targets the iOS simulator, macOS and Chrome. Read [../AGENTS.md](../AGENTS.md) first (principles, git rules); this file adds frontend conventions.
+
+## Architecture: the zero_40 feature structure
+
+The app follows the **structure I use at MVP in the zero_40_flutter app**: features in `lib/feature/<name>/` with `domain/` (abstract data source + repo), `data/` (their implementations) and `presentation/` (cubit, page, widget); models in `lib/core/model/`, built on corextra's `CorextraJsonModel`. It keeps that shape and drops what this one-screen app doesn't need (tenants, router, i18n, analytics).
+
+Data flows one way: **Page → Cubit → Repo → DataSource → `api` (Dio) → Laravel**.
 
 ## Stack
 
-- **Flutter** (stable) and Dart 3. Lints from `flutter_lints`; `flutter analyze` must stay clean.
+- **Flutter** (stable) and Dart 3. Material lives in the `material_ui` package; import `package:material_ui/material_ui.dart`. `flutter analyze` must stay clean.
 - **`flutter_bloc`**: Cubits only, no `Bloc` event classes.
 - **`get_it`** for dependency injection.
-- **`dio`** for HTTP, through one shared client in `lib/core/network/`.
-- **`corextra`** (my own package): responsive breakpoints and context extensions, `FadeSlideTransition`, the Dio error handler, the network logger and the in-app DevTools overlay (debug builds only). Check it before writing a helper.
+- **`dio`** for HTTP, through the one `api` client in `lib/core/config/dio.dart`.
+- **`corextra`** (my own package): `CorextraJsonModel` for models, `CorextraDataClass` for state equality, responsive breakpoints, `FadeSlideTransition`, `DioErrorHandler`, the network logger and the DevTools overlay. Check it before writing a helper.
 - **`lucide_icons_flutter`** for every icon.
-- **`device_preview`** to check sizes, text scales and dark mode in debug (`DevicePreview(enabled: kDebugMode)`); does nothing in release.
 - Dev: `flutter_test`, `bloc_test`.
-
-## Dependency policy
-
-- Add packages with `flutter pub add <name>`.
-- **No code generation:** no `freezed`, `json_serializable` or `build_runner`. Hand-written `fromJson` and `==`/`hashCode` (or `Equatable` only if it pays off).
-- **One of each:** Dio is the only HTTP client, flutter_bloc the only state management, get_it the only DI.
-- **Animations with Flutter's own tools** (implicit animations, `AnimatedSwitcher`, `TweenAnimationBuilder`) and corextra's `FadeSlideTransition`. No animation package.
-- **Navigation:** one screen, so no router package.
+- Not used: `device_preview` (3.0.0 doesn't compile for web on this Flutter version, and Chrome is a demo target), `equatable` (corextra's `CorextraDataClass` does the same job), code generation.
 
 ## Layout
 
 ```text
 frontend/lib/
-├── main.dart                    # initDependencies(), then runApp(AppRoot) inside DevicePreview
-├── injection_container.dart     # `sl` (get_it) + initDependencies(): shared services, then initEmployeesInjection(sl)
-├── root.dart                    # AppRoot: keyboard dismiss, app-wide providers (keep short)
-├── app.dart                     # App: MaterialApp only (themes, DevTools overlay, home page)
+├── main.dart                     # initDependencies(), then runApp(App)
+├── app.dart                      # MaterialApp: themes, keyboard dismiss, DevTools overlay, home page
+├── injection_container.dart      # `sl` (get_it) + initDependencies(): calls each feature's init<Name>Injection(sl)
 ├── core/
-│   ├── config/config.dart       # AppConfig: API_BASE_URL, environment; the only String.fromEnvironment
-│   └── network/api_client.dart  # Dio: base URL, timeouts, logger interceptor
-├── shared/
-│   ├── constant/constant.dart   # Spacing (kHeight8...), radii, durations, breakpoints
-│   ├── text_styles/             # AppText + AppFontSize
-│   ├── theme/
-│   │   ├── app_colors.dart      # Brand colours, fixed light/dark schemes, the "long service" green
-│   │   └── app_theme.dart       # AppTheme.light / .dark (Material 3)
-│   ├── utils/exception/api_exception.dart  # One user-facing error type from any failed call
-│   └── widgets/                 # Shared widgets (error view, empty view, skeleton)
-└── features/employees/
-    ├── employees_injection.dart                 # Registers repository + Cubit
-    ├── domain/
-    │   ├── entities/employee.dart               # Immutable entity: what the UI needs, no JSON
-    │   └── repositories/employee_repository.dart  # abstract interface class EmployeeRepository
-    ├── data/
-    │   ├── models/employee_model.dart           # DTO: fromJson + toEntity()
-    │   └── repositories/employee_repository_impl.dart  # Calls the API, maps DTO → entity, throws ApiException
-    └── presentation/
-        ├── cubit/employees_cubit.dart + employees_state.dart  # sealed states; filter + search live here
-        ├── pages/employees_page.dart
-        └── widgets/                              # employee_card, highlight_badge, summary_header, filter_bar, ...
+│   ├── config/
+│   │   ├── config.dart           # AppConfig: API_BASE_URL, DEVTOOLS; the only String.fromEnvironment
+│   │   └── dio.dart              # `api`: the one Dio client (base URL, timeouts, Accept: JSON, logger)
+│   ├── model/employee/employee_model.dart   # EmployeeModel with CorextraJsonModel
+│   └── enum/employee/employee_filter.dart   # All · Long service · Active · Inactive
+├── feature/employee/
+│   ├── employee_injection.dart                      # initEmployeeInjection(sl)
+│   ├── domain/
+│   │   ├── data_source/employee_data_source.dart    # abstract class
+│   │   └── repo/employee_repo.dart                  # abstract class (what cubits depend on)
+│   ├── data/
+│   │   ├── data_source_impl/employee_data_source_impl.dart  # API call; endpoint path at the top
+│   │   └── repo_impl/employee_repo_impl.dart
+│   └── presentation/
+│       ├── cubit/employee_list/    # EmployeeListCubit + state (Initial/Loading/Success/Failure)
+│       ├── cubit/employee_filter/  # EmployeeFilterCubit + state (chip + search text)
+│       ├── page/employee_list_page.dart
+│       └── widget/employee_list_page/   # widgets used only by that page (card, header, filters, skeleton…)
+└── shared/
+    ├── constant/constants.dart   # spacing (kHeight8…), radii, max width, durations
+    ├── text_styles/              # AppText (regular, medium, semiBold, bold) + AppFontSize
+    ├── theme/                    # AppColors, AppTheme (light/dark, Material 3), HighlightColors (the green)
+    ├── utils/
+    │   ├── exception/error_handler.dart        # ErrorHandler.getErrorMessage(error)
+    │   ├── extension/                          # response_extensions (extractListData), motion_extension
+    │   └── responsive/content_layout.dart      # gutters + 1/2/3 columns for a width
+    └── widgets/                  # animation/, loading/ (skeleton), responsive/ (AdaptiveRow), ui_states/ (empty, error)
 ```
 
 ## Layer rules
 
-- **Domain** imports only `dart:core` (no Flutter, no Dio). `Employee` is immutable with value equality. `EmployeeRepository` is an `abstract interface class`, so tests pass a fake that `implements` it.
-- **Data** is the only layer that knows JSON and Dio. `EmployeeModel.fromJson` validates the shape and `toEntity()` maps it; DTOs never reach the UI. Repository methods catch `DioException` and throw `ApiException`.
-- **Presentation:** pages read the Cubit; the Cubit calls the repository interface. Widgets never call Dio or `sl` directly.
+- **Models** (`core/model/<domain>/`) use `CorextraJsonModel`: one typed getter per field (`String? get name => read('name');`); corextra converts the type and returns null for a missing or bad value instead of crashing. Never cast. A constructor that fills `json` exists only for building models in code (tests). Equality is corextra's default (the whole JSON), so a refresh with changed data always redraws.
+- **Data source impl:** the endpoint path is a constant at the top; parse the response in the method with `response.extractListData()`. It throws `FormatException` for a wrong shape, so a broken response shows an error, never a silently empty list.
+- **Repo / data source methods** keep the zero_40 shape `try { ... } catch (e) { rethrow; }`: errors travel up to the cubit.
+- **Cubits** catch errors and emit `Failure(error: e)`; the UI shows `ErrorHandler.getErrorMessage(error)`. States are a `sealed` class with `CorextraDataClass` for value equality. One cubit per piece of state: the list request and the filter are separate cubits.
+- **DI lifetimes:** data source and repo are `registerLazySingleton` against their abstract types; page cubits are `registerFactory` and provided by the page with `BlocProvider(create: ...)`, so their state goes when the page closes.
 - **`isHighlighted` comes from the API.** The app never recomputes the 5-year rule. Counting or filtering by it is fine.
-- **DI lifetimes:** Dio and repositories are `registerLazySingleton`; the screen Cubit is `registerFactory`, provided with `BlocProvider(create: (_) => sl<EmployeesCubit>()..load())` on the page.
+- **Widgets** never call Dio or `sl`; only the page reads `sl` to create its cubits.
 
 ## UI rules (user-friendly, responsive, attractive, animated)
 
-- **States:** every load shows a skeleton (not a lone spinner), then the list, an empty view, or an error view with **Retry**. Pull to refresh on the list. Switch between states with `AnimatedSwitcher`.
-- **Responsive layout** from corextra's breakpoints: one column on phones, two on tablets, three on wide screens, with content capped at a readable max width and centred. Use `LayoutBuilder` / constraints, never device or platform checks.
-- **Highlight:** a highlighted card has the green tint, a green accent border **and** a "5+ yrs" badge with an icon, so colour is never the only signal. Same meaning in light and dark mode, with readable contrast (4.5:1 for text).
-- **Motion:** cards enter with a short staggered `FadeSlideTransition`; filter changes animate; durations 150–350 ms from `constant.dart`. If `MediaQuery.disableAnimationsOf(context)` is true, skip motion.
-- **Accessibility:** tap targets at least 48 dp, `Semantics` labels on badges and status chips ("Active, 7 years of service, long-service highlight"), text that survives 200% text scale without overflow (wrap, don't clip).
-- **Look comes from `AppTheme`.** Features use `Theme.of(context).colorScheme.<role>` and `AppText`; no inline `TextStyle(...)` or hard-coded colours in features.
-- **Icons:** `LucideIcons.*` only, never Material `Icons.*`.
+- **States:** a skeleton of the real layout while loading (not a lone spinner), then the list, an empty view, or an error view with **Retry**. Pull to refresh keeps the current list on screen and shows a snackbar if it fails. Switch between states with corextra's `FadeSlideTransition`.
+- **Responsive:** one column on phones, two on tablets, three on wide screens (corextra breakpoints 768 / 1024), content capped at 1200 and centred. Use the width you get (`LayoutBuilder`), never device or platform checks. The grid is built lazily, a row at a time.
+- **Highlight:** green tint, green border **and** a "5+ yrs" badge with an icon, so colour is never the only signal. The green comes from `HighlightColors` (a theme extension), so it is right in light and dark mode, with 4.5:1 text contrast.
+- **Motion:** cards fade and rise in, staggered; counts count up; cards animate their colour. Durations 150–350 ms from `constants.dart`. `context.motion(...)` returns zero when the OS asks to reduce motion.
+- **Accessibility:** tap targets at least 48 dp, one `Semantics` label per card ("Asha Rao. Engineering Manager, Engineering. Joined 9 Aug 2019. 7 years of service. Active. Long-service highlight."), text that wraps instead of clipping at large text sizes.
+- **Look:** colours from `Theme.of(context).colorScheme` or `HighlightColors`, text from `AppText` (leave the colour out to inherit the theme's), icons from `LucideIcons`. No hard-coded colours or Material `Icons.*` in features.
 
 ## Configuration
 
-- `AppConfig.apiBaseUrl` reads `--dart-define=API_BASE_URL=...`; default `http://127.0.0.1:8000/api`. Android emulator: `http://10.0.2.2:8000/api`.
-- Local `http://` is allowed for development only: Android debug `usesCleartextTraffic`, iOS `NSAllowsLocalNetworking`, macOS `com.apple.security.network.client` entitlement.
-- Chrome: the backend's CORS config must allow the web origin.
+- `AppConfig.apiBaseUrl` reads `--dart-define=API_BASE_URL=...`. Default: `http://127.0.0.1:8000/api`, or `http://10.0.2.2:8000/api` on Android (the emulator's address for the host computer). A trailing `/` is added so paths like `employees` land after `api/`.
+- `--dart-define=DEVTOOLS=true` shows corextra's network inspector in debug builds.
+- Local `http://` is allowed for development: Android debug `usesCleartextTraffic`, iOS `NSAllowsLocalNetworking`, macOS `com.apple.security.network.client`.
+- Chrome: the backend allows any origin for `api/*` (Laravel's default CORS config).
 
 ## Code style (frontend)
 
-- **Small widgets.** Extract a widget class when a `build` gets long; classes, not helper methods that return widgets.
-- **Cubit states are `sealed` classes** (`EmployeesLoading`, `EmployeesLoaded`, `EmployeesFailure`); handle them with exhaustive `switch`.
-- **`const` constructors** wherever possible.
-- **Package imports** (`package:employee_management/...`), not relative imports across features.
+- **Small widgets.** Extract a widget class when a `build` gets long; classes, not helper methods that return widgets. One public class per file, named after it.
+- Put a widget next to its only user (`widget/<page_name>/`); move it to `shared/widgets/` once a second feature needs it.
+- **`const` constructors** wherever possible; **package imports** (`package:employee_management/...`).
 - Use `defaultTargetPlatform` / `kIsWeb`, never `dart:io`'s `Platform` (it throws on web).
 
 ## Tests
 
 - `test/` mirrors `lib/`.
-- **Model:** `EmployeeModel.fromJson` parses the spec §4 shape and maps to the entity.
-- **Cubit** (`bloc_test`, fake repository): loading → loaded, loading → failure, filter and search.
-- **Widgets:** a highlighted card shows the badge and green styling; a non-highlighted one doesn't; the error view's Retry calls `load()`.
+- **Model:** `EmployeeModel.fromJson` reads the spec §4 shape; bad values read as null/defaults.
+- **Cubits** (`bloc_test`, fake `EmployeeRepo`): loading → success, loading → failure, refresh keeps the list on failure; filter and search.
+- **Widgets:** a highlighted card shows the badge and green border; a normal one doesn't; the error view's Retry reloads.
 - `flutter analyze` clean and `flutter test` green before a phase is ticked.
 
 ## Anti-patterns (rejected)
 
 - Recomputing the 5-year rule in Dart.
-- Dio, JSON or `sl` in widgets or the domain.
+- Dio or `sl` in widgets; a second `Dio()` instead of `api`.
 - `String.fromEnvironment` outside `core/config/config.dart`.
-- A second HTTP client, state-management library or DI container; code generation for models.
-- Material `Icons.*`, inline `TextStyle(...)`, hard-coded colours in features.
-- Device or platform checks for layout; fixed pixel widths that break on small screens.
+- `as` casts or raw `json['x']` reads in models; models inside a feature folder.
+- A second HTTP client, state-management library or DI container; code generation.
+- Material `Icons.*`, inline colours, device or platform checks for layout, fixed widths that break on small screens.
 - Animations that ignore "reduce motion" or delay the user's next action.

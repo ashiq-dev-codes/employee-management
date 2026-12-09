@@ -109,15 +109,17 @@ One screen: **Employees**. Material 3, light and dark mode.
 
 **Motion:** staggered fade-and-slide entrance for cards, animated transitions between states and when filters change, 150–350 ms. Turned off when the OS asks to reduce motion.
 
-**Config:** API base URL from `--dart-define=API_BASE_URL=...`; default `http://127.0.0.1:8000/api` (Android emulator: `http://10.0.2.2:8000/api`).
+**Config:** API base URL from `--dart-define=API_BASE_URL=...`; without it, `http://127.0.0.1:8000/api`, or `http://10.0.2.2:8000/api` on Android (the emulator's address for the host computer).
 
-**Stack and structure:** clean DDD, feature-first. `flutter_bloc` (Cubit), `get_it`, `dio`, `corextra`, `lucide_icons_flutter`. Full folder tree and rules in [frontend/AGENTS.md](../frontend/AGENTS.md).
+**Stack and structure:** the zero_40_flutter feature structure, feature-first. `flutter_bloc` (Cubit), `get_it`, `dio`, `corextra` (models, state equality, breakpoints, motion), `lucide_icons_flutter`. Full folder tree and rules in [frontend/AGENTS.md](../frontend/AGENTS.md).
 
 ```text
-lib/features/employees/
-├── domain/        # Employee entity, EmployeeRepository interface (pure Dart)
-├── data/          # EmployeeModel DTO (fromJson → entity), EmployeeRepositoryImpl (Dio)
-└── presentation/  # EmployeesCubit (load, refresh, filter, search), page, widgets
+lib/
+├── core/model/employee/employee_model.dart   # EmployeeModel with CorextraJsonModel
+└── feature/employee/
+    ├── domain/        # EmployeeDataSource, EmployeeRepo (abstract classes)
+    ├── data/          # EmployeeDataSourceImpl (Dio `api`), EmployeeRepoImpl
+    └── presentation/  # EmployeeListCubit (load, refresh), EmployeeFilterCubit (chip, search), page, widget/
 ```
 
 ## 6. Backend structure
