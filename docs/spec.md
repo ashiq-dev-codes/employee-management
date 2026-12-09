@@ -28,9 +28,9 @@ An employee is **highlighted** when both are true:
 
 Decisions:
 
-- **The backend owns the rule.** The API returns `is_highlighted` and `years_of_service`, so the rule lives in one place and is unit-tested once. Flutter only renders it.
-- **"Today" is the server's date** (app timezone, `config/app.php`). Tests freeze it with `Carbon::setTestNow()`.
-- **Leap years:** Carbon's `subYears(5)` handles 29 Feb (joining 29 Feb 2020 → 5 years complete after 1 Mar 2025).
+- **The backend owns the rule.** `EmployeeTenurePolicy` computes `is_highlighted` and `years_of_service`, so the rule lives in one place and is unit-tested once. Flutter only renders it.
+- **"Today" is the server's date** (app timezone, `config/app.php`). The policy takes "today" as an argument; feature tests freeze it with `travelTo()`.
+- **Leap years:** Carbon's `subYears(5)` handles 29 Feb (joining 29 Feb 2020 → highlighted from 1 Mar 2025, not on 28 Feb 2025).
 
 ## 3. Data model
 
@@ -53,6 +53,11 @@ Seed data: about 20 employees that cover **every row of the table in section 2**
 ## 4. API
 
 Base path: `/api`. JSON only. No auth (out of scope for the exercise, noted in the README).
+
+Laravel's standard JSON shapes, no custom envelope:
+
+- Success: `{"data": ...}`
+- Error: `{"message": "..."}` with the matching HTTP status
 
 ### `GET /api/employees`
 
@@ -82,9 +87,9 @@ Returns all employees, sorted by `name` ascending.
 
 ### `GET /api/employees/{id}` *(nice to have)*
 
-Same shape for one employee. `404` with `{"message": "..."}` if not found.
+`{"data": {...}}` with one employee. Unknown id → `404 {"message": "Employee not found."}`; a non-numeric id or unknown route → `404`.
 
-Errors: Laravel's default JSON error format; `500` never leaks a stack trace when `APP_DEBUG=false`.
+Errors never leak a stack trace when `APP_DEBUG=false`.
 
 ## 5. Flutter app
 
@@ -117,24 +122,25 @@ lib/features/employees/
 
 ## 6. Backend structure
 
-Clean DDD, feature-first under `app/Features/Employees/`. Full folder tree and rules in [backend/AGENTS.md](../backend/AGENTS.md).
+API-only Laravel with **self-contained modules**: everything the feature owns lives in `app/Modules/Employee/`, including its migration, factory, seeder and exception. Same layering as the epic_api backend (controllers → services → repositories, interfaces in `Contracts/`), without global helpers or code scattered across `app/`. Full folder tree and rules in [backend/AGENTS.md](../backend/AGENTS.md).
 
-| Layer | Classes |
+| Folder | Classes |
 | --- | --- |
-| Domain | `Employee` entity (immutable, holds the section 2 rule), `EmployeeRepository` interface, `EmployeeNotFound` |
-| Application | `ListEmployees`, `GetEmployee` use cases (get the repository and a PSR-20 clock injected) |
-| Infrastructure | `EmployeeModel` (Eloquent), `EloquentEmployeeRepository` (model → entity), `EmployeesServiceProvider` |
-| Http | `EmployeeController` (`index`, `show`), `EmployeeResource` (the section 4 JSON) |
-
-Plus `database/migrations`, `database/factories/EmployeeModelFactory.php`, `database/seeders/EmployeeSeeder.php` and `routes/api.php`. `EmployeeNotFound` is turned into the `404` JSON in `bootstrap/app.php`.
+| `Controllers/` | `EmployeeController` (`index`, `show`): one line each, returns a Resource |
+| `Services/` | `EmployeeService` (builds DTOs for today), `EmployeeTenurePolicy` (the section 2 rule), both behind interfaces in `Services/Contracts/` |
+| `Repositories/` | `EmployeeRepository` (queries) behind `Repositories/Contracts/EmployeeRepositoryInterface` |
+| `Models/`, `DTO/` | `Employee` (Eloquent), `EmployeeDTO` (model + years + highlight) |
+| `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeNotFoundException` (renders the 404) |
+| `Database/` | migration, `EmployeeFactory`, `EmployeeSeeder` |
+| `Routes/`, `Providers/` | `api.php`, `EmployeeServiceProvider` (bindings + loads routes and migrations) |
 
 ## 7. Tests (acceptance)
 
 Backend (PHPUnit):
 
-- [ ] Unit: every row of the section 2 table against the pure `Employee` entity, with a fixed "today".
-- [ ] Feature: `GET /api/employees` returns 200, all employees, sorted by name, with the exact JSON keys of section 4 (time frozen).
-- [ ] Feature: `GET /api/employees/{id}` returns 404 JSON for an unknown id.
+- [x] Unit: every row of the section 2 table against `EmployeeTenurePolicy`, with fixed dates (incl. 29 Feb both ways).
+- [x] Feature: `GET /api/employees` returns 200, all employees, sorted by name, exact JSON keys of section 4 (time frozen).
+- [x] Feature: `GET /api/employees/{id}` returns `404 {"message"}` for an unknown id.
 
 Flutter:
 

@@ -1,7 +1,8 @@
 <?php
 
-use App\Providers\AppServiceProvider;
+use App\Modules\Employee\Providers\EmployeeServiceProvider;
 
+// One service provider per module.
 return [
-    AppServiceProvider::class,
+    EmployeeServiceProvider::class,
 ];

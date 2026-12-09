@@ -1,90 +1,113 @@
 # Backend — agent notes
 
-The Laravel API for Employee Management. Read [../AGENTS.md](../AGENTS.md) first (principles, clean DDD layers, git rules); this file adds backend conventions.
+The Laravel API for Employee Management. Read [../AGENTS.md](../AGENTS.md) first (principles, git rules); this file adds backend conventions.
+
+## Architecture: self-contained modules
+
+The backend uses the **module pattern I worked with at MVP on the epic_api backend** (InstructorBooking module): Controllers → Services → Repositories, interfaces in `Contracts/`, DTOs, Resources, and a service provider per module. It keeps that shape but fixes what made it hard to work with:
+
+| epic_api habit | Here |
+| --- | --- |
+| Module code spread across `app/Exceptions`, `app/Helpers`, `app/Models`, `database/` | **Everything a feature owns lives in its module**, including migrations, factory, seeder and exceptions. Delete the folder and the feature is gone. |
+| Global helper functions (`successResponse()` …) | None. Laravel's API Resources and exception rendering already give one consistent JSON shape. |
+| try/catch + `ErrorHandler` in every controller method | Exceptions render themselves (`render()`); controllers stay one line per action. |
+| Skeleton leftovers nobody uses | Removed: no `User` model, no web routes or Blade views, no Vite/npm, no empty base controller or provider. API-only. |
+
+Request flow, one direction only:
+
+```text
+Route → Controller → Service ──→ Repository → Model (DB)
+                        └──→ TenurePolicy (the 5-year rule)
+Controller ← Resource ← DTO ← Service
+```
 
 ## Stack
 
-- PHP 8.3+ (developed on 8.6), Laravel 13
+- PHP 8.3+ (developed on 8.6), Laravel 13, API-only
 - SQLite by default (`database/database.sqlite`), MySQL by changing `DB_*` in `.env`
-- PHPUnit (Laravel's test runner: `php artisan test`)
-- `psr/clock` (`Psr\Clock\ClockInterface`, already installed with Laravel) for "today"
-
-No other runtime packages. Sanctum comes with `php artisan install:api`; the exercise has no auth, so don't use it.
+- PHPUnit (`php artisan test`), Laravel Pint for formatting
+- No extra runtime packages, no npm. No Sanctum: the exercise has no auth.
+- Drivers that would need extra tables are switched off: `SESSION_DRIVER=array`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`.
 
 ## Layout
 
-Laravel's own folders stay where Laravel expects them (`config/`, `database/`, `routes/`, `bootstrap/`). Feature code lives under `app/Features/<Feature>/`, split into the four DDD layers.
-
 ```text
 backend/
-├── app/
-│   ├── Features/
-│   │   └── Employees/
-│   │       ├── Domain/
-│   │       │   ├── Entities/Employee.php                  # Immutable entity + the highlight rule. Pure PHP.
-│   │       │   ├── Repositories/EmployeeRepository.php    # Interface: all(), find(id)
-│   │       │   └── Exceptions/EmployeeNotFound.php
-│   │       ├── Application/
-│   │       │   ├── ListEmployees.php                      # Use case: all employees, sorted by name
-│   │       │   └── GetEmployee.php                        # Use case: one employee or EmployeeNotFound
-│   │       ├── Infrastructure/
-│   │       │   ├── Persistence/EmployeeModel.php          # Eloquent model for the `employees` table
-│   │       │   ├── Persistence/EloquentEmployeeRepository.php  # Implements the interface, maps model → entity
-│   │       │   └── EmployeesServiceProvider.php           # Binds the interface to the Eloquent repository
-│   │       └── Http/
-│   │           ├── Controllers/EmployeeController.php     # index, show; calls the use cases
-│   │           └── Resources/EmployeeResource.php         # Entity → JSON shape of spec §4
-│   └── Providers/AppServiceProvider.php                   # Binds ClockInterface
+├── app/Modules/Employee/                         # The whole feature
+│   ├── Controllers/EmployeeController.php        # Thin: service interface in, Resource out
+│   ├── Database/
+│   │   ├── Factories/EmployeeFactory.php         # Test data
+│   │   ├── Migrations/…_create_employees_table.php  # Loaded by the provider
+│   │   └── Seeders/EmployeeSeeder.php            # Demo data: every spec §2 case, dates relative to today
+│   ├── DTO/EmployeeDTO.php                       # Model + years_of_service + is_highlighted
+│   ├── Exceptions/EmployeeNotFoundException.php  # render() → 404 {"message": …}
+│   ├── Models/Employee.php                       # Eloquent model, casts
+│   ├── Providers/EmployeeServiceProvider.php     # Bindings + loads routes and migrations
+│   ├── Repositories/
+│   │   ├── Contracts/EmployeeRepositoryInterface.php
+│   │   └── EmployeeRepository.php                # Queries only
+│   ├── Resources/EmployeeResource.php            # DTO → JSON keys of spec §4
+│   ├── Routes/api.php                            # Route::prefix('api/employees')
+│   └── Services/
+│       ├── Contracts/EmployeeServiceInterface.php
+│       ├── Contracts/EmployeeTenurePolicyInterface.php
+│       ├── EmployeeService.php                   # Business logic: builds DTOs for today
+│       └── EmployeeTenurePolicy.php              # The 5-year rule, pure (today passed in)
 ├── bootstrap/
-│   ├── app.php            # Routing (api), EmployeeNotFound → 404 JSON
-│   └── providers.php      # Registers EmployeesServiceProvider
-├── database/
-│   ├── migrations/        # create_employees_table
-│   ├── factories/EmployeeModelFactory.php
-│   └── seeders/           # DatabaseSeeder → EmployeeSeeder (every spec §2 case, dates relative to today)
-├── routes/api.php
+│   ├── app.php            # API-only routing (health check), JSON errors for api/*
+│   └── providers.php      # One provider per module
+├── database/seeders/DatabaseSeeder.php   # Calls each module's seeder
 └── tests/
-    ├── Unit/Features/Employees/Domain/EmployeeTest.php     # The rule, no framework, no DB
-    └── Feature/Features/Employees/EmployeeApiTest.php       # HTTP + database
+    ├── Unit/Modules/Employee/EmployeeTenurePolicyTest.php
+    └── Feature/Modules/Employee/EmployeeApiTest.php
 ```
 
-Namespaces follow folders: `App\Features\Employees\Domain\Entities\Employee`.
+Add a module folder only when it's needed (`Requests/`, `Enums/`, `Events/`, `Jobs/`, `Observers/`). A new feature = a new folder in `app/Modules/` + one line in `bootstrap/providers.php`.
 
 ## Layer rules
 
-- **Domain** is plain PHP: no `Illuminate\*`, no Eloquent, no `now()` or `config()`. `Employee` is a `final readonly class`; the rule methods take `DateTimeImmutable $today`.
-- **Application** use cases are small invokable classes (`__invoke`) that get the repository interface and `ClockInterface` through the constructor. They return entities; they don't know about HTTP.
-- **Infrastructure** is the only layer that touches Eloquent. The repository maps every `EmployeeModel` to an `Employee` entity before returning it; models never leave this layer.
-- **Http** is thin: the controller calls a use case and returns a Resource. Input validation (if any is added) goes in a Form Request.
-- **Errors:** domain exceptions are mapped to HTTP in `bootstrap/app.php` (`EmployeeNotFound` → `404 {"message": "Employee not found."}`). Never `try/catch` in controllers just to build a response.
-- **The highlight threshold** (5 years) is a named constant on the entity, not a magic number.
+- **Controllers:** one short method per endpoint. Inject the **service interface**. Return a Resource (or resource collection). No business logic, no repository or DB calls, no try/catch. Input validation (when added) goes in a Form Request in `Requests/`.
+- **Services:** all business logic. Inject repository and policy **interfaces**. Never query the database. Throw the module's exceptions.
+- **Policy:** the highlight rule lives only in `EmployeeTenurePolicy`. It receives "today", so unit tests pass any date. The threshold is `HIGHLIGHT_MIN_YEARS`.
+- **Repositories:** implement their `Contracts/` interface. Queries only, no business rules. No cache layer: the table is tiny (add one behind the interface if it ever isn't).
+- **DTOs:** immutable (`final readonly`); the service returns them and the Resource reads them.
+- **Resources:** the only place that names JSON keys.
+- **Provider:** binds every interface (`$bindings`) and loads the module's routes and migrations.
+- **Modules don't reach into each other's repositories or models.** If one ever needs another, it goes through the other module's service interface.
+
+## Responses and errors
+
+Laravel's own formats, nothing custom:
+
+- Success: `{"data": …}` (API Resource wrapping).
+- Error: `{"message": "…"}` with the right status (`404` for an unknown employee or route, `422` with `errors` for validation).
+- Never leak stack traces: `APP_DEBUG=false` outside local.
 
 ## Code style (backend)
 
-- `declare(strict_types=1);` at the top of every PHP file in `app/` and `tests/`.
-- Constructor property promotion and `readonly` where possible. Typed properties, parameters and return types everywhere; PHPDoc only for array shapes (`@return list<Employee>`).
-- JSON keys are snake_case (Laravel default); the Resource is the only place that defines them.
-- Dates in JSON as `Y-m-d`.
-- Use `config()` in app code; `env()` only inside `config/*.php`.
-- Format with Laravel Pint (`./vendor/bin/pint`), which ships with Laravel.
+- `declare(strict_types=1);` in every PHP file in `app/`, `database/` and `tests/`.
+- `final` classes by default (Eloquent models excepted); `private readonly` promoted constructor properties.
+- Typed parameters and return types everywhere; PHPDoc only for collection/array shapes.
+- PascalCase classes, snake_case DB columns and JSON keys.
+- `config()` in app code; `env()` only inside `config/*.php`.
+- Run `./vendor/bin/pint` before finishing a step.
 
 ## Database
 
-- One migration per table change; never edit a migration after it's committed.
-- `employee_code` and `email` are unique; `joining_date` is a `date`; `is_active` a boolean defaulting to `true`.
-- The seeder must cover every row of the spec §2 table, with dates relative to `now()`, so the demo is correct on any day.
+- One migration per table change, inside the module's `Database/Migrations`, always reversible; never edit a committed migration.
+- Index frequently filtered/sorted columns (`name`); `employee_code` and `email` are unique.
 
 ## Tests
 
-- **Unit tests** cover the domain rule: every row of spec §2, including exactly 5 years, 5 years + 1 day, inactive, a future date and 29 Feb. They build entities directly and pass a fixed `$today`; no database, no Laravel boot.
-- **Feature tests** use `RefreshDatabase` and freeze time (`$this->travelTo(...)`): list returns 200, all rows, sorted by name, exact JSON keys; show returns 404 JSON for an unknown id.
-- `php artisan test` must be green before a phase is ticked.
+- **Unit:** `EmployeeTenurePolicy` against every row of spec §2 (exactly 5 years, 5 years + 1 day, inactive, future date, 29 Feb both ways) with fixed dates. No database.
+- **Feature:** `RefreshDatabase` + frozen time (`$this->travelTo(...)`): list returns 200, all rows sorted by name, exact keys; show returns 404 `{"message"}` for an unknown id.
+- `php artisan test` green before a phase is ticked.
 
 ## Anti-patterns (rejected)
 
-- Business rules in controllers, Resources, Eloquent models or Blade.
-- Returning Eloquent models from the repository or the API.
-- `now()` / `Carbon::now()` inside the domain or use cases (use the injected clock).
-- `env()` outside `config/`.
-- Catching `\Exception` to log and re-throw.
-- Stack traces in API responses (`APP_DEBUG=false` outside local).
+- Feature code outside its module (`app/Models`, `app/Http`, `app/Exceptions`, global helpers).
+- Business logic in controllers, resources, models or routes.
+- Depending on concrete classes across layers instead of interfaces.
+- Services running queries; repositories holding business rules.
+- Custom response envelopes or helper functions on top of Resources.
+- `env()` outside `config/`; catching `\Exception` just to log and re-throw.

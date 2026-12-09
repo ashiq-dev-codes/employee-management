@@ -40,17 +40,17 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 
 - Why SQLite as the default instead of MySQL, and what changes in `.env` to switch?
 - What's a "spec-driven approach", and where is ours?
-- Name the four DDD layers, and which way the dependencies point.
+- Name the backend layers (epic_api modules) and the Flutter layers (clean DDD), and which way the dependencies point.
 
 ## Phase 1 — Backend (~2 h)
 
-- [ ] 🤖 `php artisan install:api` (adds `routes/api.php`)
-- [ ] 🤖 Domain: `Employee` entity with `yearsOfService()` / `isHighlighted()` (spec §2), `EmployeeRepository` interface, `EmployeeNotFound`
-- [ ] 🤖 Application: `ListEmployees`, `GetEmployee` use cases; bind `ClockInterface`
-- [ ] 🤖 Infrastructure: migration (spec §3), `EmployeeModel`, `EloquentEmployeeRepository`, `EmployeesServiceProvider`
-- [ ] 🤖 Factory + seeder covering every case in the spec §2 table, dates relative to today
-- [ ] 🤖 Http: `EmployeeResource` (spec §4 keys), `EmployeeController`, routes, `EmployeeNotFound` → 404 JSON
-- [ ] 🤖 CORS allows the Flutter web origin
+- [x] 🤖 Self-contained `app/Modules/Employee/` (epic_api layering, minus global helpers and scattered files); API-only app, unused skeleton removed
+- [x] 🤖 Module `Database/`: migration (spec §3), factory, seeder covering every case of spec §2 (dates relative to today); `Employee` model
+- [x] 🤖 `EmployeeRepository` + interface (queries only)
+- [x] 🤖 `EmployeeTenurePolicy` + interface: `yearsOfService()` / `isHighlighted()` (spec §2)
+- [x] 🤖 `EmployeeService` + interface → `EmployeeDTO`; `EmployeeNotFoundException` renders the 404
+- [x] 🤖 `EmployeeResource`, `EmployeeController`, module `Routes/api.php`, `EmployeeServiceProvider`
+- [x] 🤖 CORS allows the Flutter web origin (Laravel's default: `api/*`, any origin)
 - [ ] ✍️ `php artisan migrate:fresh --seed`, then open `http://127.0.0.1:8000/api/employees` and check the highlighted ones by hand
 
 **Done when:** the JSON matches spec §4 and the edge cases are right (exactly 5 years → `false`).
@@ -60,14 +60,18 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - Why does the backend compute `is_highlighted` instead of Flutter?
 - Walk through `isHighlighted()` for someone who joined exactly 5 years ago today.
 - What does an API Resource give you over `return Employee::all();`?
-- Why does the repository return `Employee` entities instead of Eloquent models?
+- Walk one request through the module: route → controller → service → repository → policy → DTO → resource.
+- Why do controllers and services depend on interfaces, and where are they bound?
+- What did you keep from the epic_api module pattern, and what did you change and why?
 - Why are seed dates relative to `now()` instead of fixed dates?
+- Rohan has `years_of_service: 5` but is green. Why is that correct, and why doesn't `isHighlighted()` use `yearsOfService() > 5`?
 
 ## Phase 2 — Backend tests (~45 min)
 
-- [ ] 🤖 Unit tests: every row of spec §2 against the pure entity, with a fixed `$today`
-- [ ] 🤖 Feature tests: list (200, sorted, JSON keys), show (404 for unknown id), time frozen with `travelTo()`
-- [ ] ✍️ `php artisan test` is green
+- [x] 🤖 Unit tests: every row of spec §2 against `EmployeeTenurePolicy`, with fixed dates (17 cases incl. 29 Feb both ways)
+- [x] 🤖 Feature tests: list (200, sorted, exact keys, highlight per case, empty list), show (exact JSON, 404s), time frozen with `travelTo()`
+- [x] 🤖 Proved the tests guard the rule: changing `<` to `<=` fails 4 tests, dropping `is_active` fails 2
+- [ ] ✍️ `php artisan test` is green on your machine (23 tests, 76 assertions)
 
 **Explain it back:**
 
