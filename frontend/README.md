@@ -1,17 +1,15 @@
-# employee_management
+# Employee Management — Flutter app
 
-A new Flutter project.
+Shows every employee from the API and highlights the long-service ones in green. Phone, tablet and desktop; light and dark mode.
 
-## Getting Started
+```bash
+flutter pub get
+flutter run -d chrome        # or macos, an iOS simulator, an Android emulator
+flutter analyze && flutter test
+```
 
-This project is a starting point for a Flutter application.
+Start the API first (`cd ../backend && composer setup && composer dev`). Override the API address with `--dart-define=API_BASE_URL=http://<host>:8000/api`.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- How to run everything and the decisions: [../README.md](../README.md)
+- Structure and conventions: [AGENTS.md](AGENTS.md)
+- The contract: [../docs/spec.md](../docs/spec.md)

@@ -1,0 +1,130 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:employee_management/core/model/employee/employee_model.dart';
+import 'package:employee_management/feature/employee/domain/repo/employee_repo.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
+import 'package:employee_management/shared/theme/app_theme.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../helpers/employee_fixtures.dart';
+
+/// A repo whose answer the test releases when it wants, to see the loading state.
+class _PendingRepo implements EmployeeRepo {
+  final completer = Completer<List<EmployeeModel>>();
+
+  @override
+  Future<List<EmployeeModel>> getEmployees() => completer.future;
+}
+
+void main() {
+  Future<void> pumpPage(WidgetTester tester, EmployeeRepo repo) async {
+    // A wide window: three columns, and every sample card on screen.
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) => EmployeeListCubit(repo: repo)..getEmployees(),
+            ),
+            BlocProvider(create: (_) => EmployeeFilterCubit()),
+          ],
+          child: const EmployeeListView(),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('shows the skeleton while loading, then the list', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final repo = _PendingRepo();
+    await pumpPage(tester, repo);
+    await tester.pump();
+
+    expect(find.bySemanticsLabel('Loading employees'), findsOneWidget);
+
+    repo.completer.complete(sampleEmployees);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Asha Rao'), findsOneWidget);
+    expect(find.text('Meera Iyer'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a failed load explains why, and Retry loads the list', (
+    tester,
+  ) async {
+    final repo = FakeEmployeeRepo([
+      DioException.connectionError(
+        requestOptions: RequestOptions(path: 'employees'),
+        reason: 'refused',
+      ),
+      sampleEmployees,
+    ]);
+    await pumpPage(tester, repo);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn't load employees"), findsOneWidget);
+    expect(
+      find.text('Could not connect to the server. Please check your network.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(repo.calls, 2);
+    expect(find.text("Couldn't load employees"), findsNothing);
+    expect(find.text('Asha Rao'), findsOneWidget);
+  });
+
+  testWidgets('filter chips narrow the list', (tester) async {
+    await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Inactive  1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Meera Iyer'), findsOneWidget);
+    expect(find.text('Asha Rao'), findsNothing);
+  });
+
+  testWidgets(
+    'a search with no results offers Clear filters, which brings everyone back',
+    (tester) async {
+      await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No matches'), findsOneWidget);
+
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Asha Rao'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets('an empty company says so', (tester) async {
+    await pumpPage(tester, FakeEmployeeRepo([<EmployeeModel>[]]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No employees yet'), findsOneWidget);
+  });
+}

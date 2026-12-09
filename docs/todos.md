@@ -104,18 +104,28 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 
 ## Phase 4 — Flutter tests (~45 min)
 
-- [ ] 🤖 `EmployeeModel.fromJson` → entity test
-- [ ] 🤖 Cubit tests with a fake repository (loading → loaded, loading → failure, filter, search)
-- [ ] 🤖 Widget tests: highlighted vs not highlighted card; Retry reloads
-- [ ] ✍️ `flutter analyze` clean, `flutter test` green
+- [x] 🤖 `EmployeeModel` tests (API shape, loose types, missing values, constructor keys, equality) + `extractListData` and `ErrorHandler` tests
+- [x] 🤖 Cubit tests with a fake repo: list (loading → success/failure, Retry, refresh keeps the list) and filter (chips, search, clear)
+- [x] 🤖 Widget tests: highlighted vs normal card; page loading → list, error → Retry → list, filter, no matches → clear, empty
+- [x] 🤖 Proved the tests guard the app: defaulting `is_highlighted` to true, dropping the list on a failed refresh, and recomputing the highlight in the card each fail their test
+- [ ] ✍️ `flutter analyze` clean, `flutter test` green on your machine (34 tests)
+
+**Explain it back:**
+
+- Why does the test helper `FakeEmployeeRepo` implement `EmployeeRepo` instead of mocking Dio?
+- Which test fails if someone makes the card green for every active employee?
+- Why do the widget tests wrap the card in `AdaptiveRow`?
 
 ## Phase 5 — Docs (~45 min)
 
-- [ ] 🤖 Root `README.md`: what it is, screenshot, prerequisites, run backend, run frontend, run tests, switch to MySQL
-- [ ] 🤖 README "How I used AI" section: spec first, then agent builds each step from it, how you checked the output (tests, manual edge cases, reading every diff), what you corrected
-- [ ] 🤖 README "Decisions & trade-offs" and "What I'd add next" (auth, CRUD, pagination, search, deploy)
-- [ ] ✍️ Take the screenshot(s) and put them in `docs/screenshots/`
-- [ ] ✍️ Follow the README **from a fresh clone** in a temp folder: does it work exactly as written?
+- [x] 🤖 Root `README.md`: what it is, screenshots, prerequisites, run backend, run frontend (incl. Android emulator and a real phone), run tests, switch to MySQL, API
+- [x] 🤖 README "How I used AI" section: spec first, agent rules, small steps, how the output was checked (tests, deliberate breaks, manual runs), what you corrected
+- [x] 🤖 README "Decisions and trade-offs" and "What I'd add next"
+- [x] 🤖 Screenshots in `docs/screenshots/`: desktop light/dark, phone light/dark, server-down error
+- [x] 🤖 Short `backend/README.md` and `frontend/README.md` instead of the framework defaults
+- [x] 🤖 Followed the README from a clean copy of the repo's files: `composer setup` seeds 20 (8 highlighted), 23 + 34 tests pass
+- [ ] ✍️ Read the "How I used AI" section and make it your own words: it is what you'll be asked about
+- [ ] ✍️ After pushing, do a real `git clone` into a temp folder and run it once more
 
 ## Phase 6 — Submit
 

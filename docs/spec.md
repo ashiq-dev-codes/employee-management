@@ -146,9 +146,9 @@ Backend (PHPUnit):
 
 Flutter:
 
-- [ ] `EmployeeModel.fromJson` parses the API shape and maps to the entity.
-- [ ] Cubit (fake repository): loading → loaded, loading → failure, filter and search.
-- [ ] Widget: a highlighted card shows the badge and green styling; a non-highlighted one doesn't; Retry reloads.
+- [x] `EmployeeModel.fromJson` reads the API shape; loose types convert, missing values never crash or turn a card green.
+- [x] Cubits (fake repo): loading → success, loading → failure, Retry, refresh keeps the list on failure; filter and search.
+- [x] Widget: a highlighted card shows the badge and green border; a non-highlighted one doesn't; error → Retry → list; filter, no matches, clear filters, empty list.
 
 ## 8. Out of scope
 
