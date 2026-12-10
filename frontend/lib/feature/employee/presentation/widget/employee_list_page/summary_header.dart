@@ -8,13 +8,20 @@ import 'package:employee_management/shared/widgets/responsive/adaptive_row.dart'
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Three stat cards: total, active and long service. Counted from the API fields.
+/// Stat cards: total, active and long service, plus inactive when
+/// [includeInactive] (the dashboard). Counted from the API fields. Four cards
+/// sit in one row when there is room, otherwise two rows of two.
 class SummaryHeader extends StatelessWidget {
-  const SummaryHeader({super.key, required this.state});
+  const SummaryHeader({
+    super.key,
+    required this.state,
+    this.includeInactive = false,
+  });
 
   final EmployeeListSuccess state;
+  final bool includeInactive;
 
-  // Below this card width (three cards on a phone) the icon box goes and the number shrinks.
+  // Below this card width the icon box goes and the number shrinks.
   static const double _compactCardWidth = 180;
 
   @override
@@ -22,46 +29,69 @@ class SummaryHeader extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final total = state.employees.length;
     final active = state.activeCount;
+    final inactive = total - active;
     final longService = state.highlightedCount;
 
     // Measured here: the equal-height row (IntrinsicHeight) can't hold a LayoutBuilder.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact =
-            (constraints.maxWidth - 2 * kGap) / 3 < _compactCardWidth;
+        final count = includeInactive ? 4 : 3;
+        final perRow = count == 4 && _cardWidth(constraints, 4) < 150
+            ? 2
+            : count;
+        final compact = _cardWidth(constraints, perRow) < _compactCardWidth;
 
-        return AdaptiveRow(
-          columns: 3,
+        final cards = [
+          _StatCard(
+            icon: LucideIcons.users,
+            label: 'Total',
+            value: total,
+            caption: includeInactive ? 'employees' : '$inactive inactive',
+            color: colors.primary,
+            compact: compact,
+          ),
+          _StatCard(
+            icon: LucideIcons.userCheck,
+            label: 'Active',
+            value: active,
+            caption: '${_percent(active, total)} of team',
+            color: colors.tertiary,
+            compact: compact,
+          ),
+          _StatCard(
+            icon: LucideIcons.award,
+            label: 'Long service',
+            value: longService,
+            caption: '${_percent(longService, active)} of active',
+            color: HighlightColors.of(context).accent,
+            compact: compact,
+          ),
+          if (includeInactive)
+            _StatCard(
+              icon: LucideIcons.userX,
+              label: 'Inactive',
+              value: inactive,
+              caption: '${_percent(inactive, total)} of team',
+              color: colors.outline,
+              compact: compact,
+            ),
+        ];
+
+        return Column(
           children: [
-            _StatCard(
-              icon: LucideIcons.users,
-              label: 'Total',
-              value: total,
-              caption: '${total - active} inactive',
-              color: colors.primary,
-              compact: compact,
-            ),
-            _StatCard(
-              icon: LucideIcons.userCheck,
-              label: 'Active',
-              value: active,
-              caption: '${_percent(active, total)} of team',
-              color: colors.tertiary,
-              compact: compact,
-            ),
-            _StatCard(
-              icon: LucideIcons.award,
-              label: 'Long service',
-              value: longService,
-              caption: '${_percent(longService, active)} of active',
-              color: HighlightColors.of(context).accent,
-              compact: compact,
-            ),
+            for (var i = 0; i < cards.length; i += perRow)
+              AdaptiveRow(
+                columns: perRow,
+                children: cards.sublist(i, i + perRow),
+              ),
           ],
         );
       },
     );
   }
+
+  static double _cardWidth(BoxConstraints constraints, int perRow) =>
+      (constraints.maxWidth - (perRow - 1) * kGap) / perRow;
 
   static String _percent(int part, int whole) =>
       whole == 0 ? '0%' : '${(part * 100 / whole).round()}%';

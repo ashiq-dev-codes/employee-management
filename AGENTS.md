@@ -4,7 +4,7 @@ Source of truth for any coding agent (Claude Code, Cursor, Codex) in this repo. 
 
 ## What this is
 
-A take-home assignment: a Laravel API + Flutter app that lists every employee and highlights, in green, the ones who are **active** and have **more than 5 years** of service. It must be built with an AI agent, **spec-first**, and I must be able to explain every line in the technical review.
+A take-home assignment, grown into a small complete employee system: a Laravel API + Flutter app where an **admin signs in** and **views, adds, edits and deletes** employees, and the ones who are **active** with **more than 5 years** of service are highlighted in green. It must be built with an AI agent, **spec-first**, and I must be able to explain every line in the technical review.
 
 ## How we work
 
@@ -30,16 +30,16 @@ When two of these pull in opposite directions, the higher one wins.
 
 ## Architecture: layered, feature-first
 
-Both apps are organised **by feature** (one backend module `Employee`, one Flutter feature `employee`), and each feature is split into layers with one job each. The backend uses **self-contained modules** (the epic_api module pattern I used at MVP, minus its weak spots); the Flutter app uses the **zero_40_flutter feature structure** I use at MVP, with corextra models. Full folder trees live in [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md).
+Both apps are organised **by feature** (backend modules `Auth` and `Employee`; Flutter features `auth`, `home`, `employee`, `theme`), and each feature is split into layers with one job each. The backend uses **self-contained modules** (the epic_api module pattern I used at MVP, minus its weak spots); the Flutter app uses the **zero_40_flutter feature structure** I use at MVP, with corextra models. Full folder trees live in [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md).
 
 | Job | Backend (Laravel modules) | Frontend (Flutter, zero_40 structure) |
 | --- | --- | --- |
 | **Presentation:** HTTP or UI only, kept thin | `Controllers/`, `Resources/`, `Routes/` | `presentation/page`, `presentation/widget` |
-| **Business logic** | `Services/` (`EmployeeService`, `EmployeeTenurePolicy`) | `presentation/cubit` (`EmployeeListCubit`, `EmployeeFilterCubit`) |
+| **Business logic** | `Services/` (`AuthService`, `EmployeeService`, `EmployeeTenurePolicy`) | `presentation/cubit` (`AuthCubit`, `LoginCubit`, `EmployeeListCubit`, `EmployeeFormCubit`, …) |
 | **Contracts:** what a layer offers, as interfaces | `Repositories/Contracts`, `Services/Contracts` | `domain/repo`, `domain/data_source` (abstract classes) |
 | **Data access:** database or API | `Repositories/` | `data/repo_impl`, `data/data_source_impl` → `api` (Dio) |
 | **Data shapes** | `Models/` (Eloquent), `DTO/`, `Database/` (migration, factory, seeder) | `core/model/` (`EmployeeModel` with corextra's `CorextraJsonModel`), `core/enum/` |
-| **Wiring** | `Providers/EmployeeServiceProvider` | `injection_container.dart` + `employee_injection.dart` |
+| **Wiring** | `Providers/<Module>ServiceProvider` | `injection_container.dart` + each feature's `<name>_injection.dart` |
 
 Rules:
 

@@ -3,6 +3,7 @@ import 'package:employee_management/core/enum/employee/employee_filter.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/widget/employee_actions.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_details.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_table_header.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_table_row.dart';
@@ -71,7 +72,7 @@ class EmployeeListContent extends StatelessWidget {
                     gutter,
                     0,
                     gutter,
-                    24 + bottomInset,
+                    96 + bottomInset,
                   ),
                   sliver: constraints.xl
                       ? _EmployeeTable(employees: visible)
@@ -186,11 +187,11 @@ class _EmptyResults extends StatelessWidget {
       return EmptyStateWidget(
         icon: LucideIcons.usersRound,
         title: 'No employees yet',
-        subtitle: "Employees will appear here once they're added.",
-        action: OutlinedButton.icon(
-          onPressed: () => refreshEmployees(context),
-          icon: const Icon(LucideIcons.refreshCw, size: 18),
-          label: const Text('Refresh'),
+        subtitle: 'Add your first employee to get started.',
+        action: FilledButton.icon(
+          onPressed: () => addEmployee(context),
+          icon: const Icon(LucideIcons.userPlus, size: 18),
+          label: const Text('Add employee'),
         ),
       );
     }

@@ -161,7 +161,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Theme menu in the app bar: System (default) · Light · Dark, saved on the device with `shared_preferences`, read before the first frame, cross-fade between themes (spec §5) → new `feature/theme/`
 - [x] 🤖 Loading shimmer (`SkeletonShimmer`), error screens per cause (offline, timeout, 429, server, bad data) with Retry, empty states with Refresh / a "No matches" line naming the search → 61 Flutter tests
 - [x] 🤖 Checked in Chrome: theme switch and its saved choice after a reload, the shimmer, a real 429 screen
-- [ ] ✍️ Retake the README screenshots (the app bar now has the Theme button, the error screen has a new message)
+- [x] 🤖 Retake the README screenshots (done in Phase 5d)
 
 **Explain it back**
 
@@ -174,6 +174,34 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - Why does `ThemeCubit` live above `MaterialApp` while the employee cubits live inside the page?
 - How does `ShaderMask` with `BlendMode.srcATop` paint the shimmer only on the grey shapes?
 - Which screen does a `429` show, and why not the server's "Too Many Attempts."?
+
+## Phase 5d — A complete employee system (v2)
+
+- [x] 🤖 Spec v2 first: two tables (`users` with `role`, `employees` with `user_id`), Sanctum tokens, admin-only API, login / me / logout, add / edit / delete with the validation table, splash, login, dashboard, adaptive shell, form and delete flows, acceptance tests (§3–§8)
+- [x] 🤖 Backend (a second agent, working from the spec): `Auth` module (users, roles, login with one hash check, 7-day tokens, `admin` middleware, 5 logins a minute), Employee writes in one transaction with generated `EMP-0001` codes, Form Requests with the spec messages, a data migration moving v1 names and emails into `users` → 102 tests. Reviewed: tests and Pint re-run, sign-in, routes and repository read
+- [x] 🤖 Flutter sign-in: token in secure storage + `AuthSession`, `AuthInterceptor` (Bearer header; a 401 ends the session), `AuthCubit` gate in `app.dart` (Splash · Login · Home), splash with Retry, login page (split screen on wide windows)
+- [x] 🤖 Flutter home: bottom bar < 600 px, rail to 1199 px, sidebar from 1200 px with Theme and the account; dashboard (greeting, 4 stat cards, department bars, long service with View all, recent joiners)
+- [x] 🤖 Flutter add / edit / delete: form as a dialog or full page, client + server (422) errors per field, department suggestions, date picker, "Discard changes?", row ⋮ menu, Edit / Delete in the details, delete confirmation, in-place list updates → 115 Flutter tests
+- [x] 🤖 Bugs caught by tests and the Chrome runs, all fixed: the table's ⋮ opened the details (a tap layer on top of it; the test now clicks the icon, fails on missed taps, and fails without the fix), Sign out did nothing (`null` menu value), empty department bars (0-height fill), login brand panel overflow at 200% text, a stale "Unauthenticated." snackbar on the login screen, centred titles on Apple platforms
+- [x] 🤖 Checked in Chrome against the real API at 375, 800 and 1400 px: wrong password (422), sign in, reload auto-login, add (incl. a duplicate email's 422), delete, revoked token → Login with the expired note, sign out
+- [x] 🤖 README, AGENTS files and spec §7 updated
+- [ ] ✍️ Run on macOS and the iOS simulator once, to see the token survive a restart in the Keychain
+- [x] 🤖 Retake the README screenshots (headless Chrome, real API): login (phone + wide), dashboard (desktop + phone, light + dark), Employees, the edit form, the delete confirmation, details, the add form on a phone, server unreachable
+
+**Explain it back**
+
+- Why two tables? (A user is *who can sign in*; an employee is *the HR record*. Login never touches HR data, an admin isn't a fake employee, and employee self-service later is a password away with no migration. One transaction writes both; deleting the user cascades.)
+- What happens, step by step, from tapping **Sign in** to seeing the dashboard? Where is the token stored, and who adds it to each request?
+- Why does a wrong email and a wrong password get the exact same answer, and why does the server still check a password hash for an unknown email?
+- Why is admin-only checked by middleware on the server, when the app already shows only admin screens?
+- The app is open, the token is revoked on the server, the admin taps Refresh. Trace what happens until Login shows "Your session has expired".
+- Why does the splash keep the token on a network error but delete it on a `401`?
+- Why does Edit from the details sheet close the sheet first and then run on the page's context?
+- Why does the list update in place after a save instead of reloading, and where does the new employee's highlight come from?
+- Why did the department bars draw nothing, and what does `heightFactor: 1` change?
+- Why did Sign out do nothing when the menu item's value was `null`?
+- Why did clicking ⋮ open the details, and why did the widget test still pass? What does `hitTestWarningShouldBeFatal` add?
+- Where does the layout switch between bottom bar, rail and sidebar, and why by window width, not by device?
 
 ## Phase 6 — Submit
 

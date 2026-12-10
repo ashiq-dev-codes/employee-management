@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
 import 'package:employee_management/feature/employee/domain/repo/employee_repo.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_form/employee_form_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
 import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
+import 'package:employee_management/injection_container.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +20,9 @@ import '../../../../helpers/employee_fixtures.dart';
 import '../../../../helpers/fake_theme_repo.dart';
 
 /// A repo whose answer the test releases when it wants, to see the loading state.
-class _PendingRepo implements EmployeeRepo {
+class _PendingRepo extends FakeEmployeeRepo {
+  _PendingRepo() : super(const []);
+
   final completer = Completer<List<EmployeeModel>>();
 
   @override
@@ -35,6 +39,8 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    sl.registerFactory(() => EmployeeFormCubit(repo: repo));
+    addTearDown(sl.reset);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -47,7 +53,7 @@ void main() {
             BlocProvider(create: (_) => EmployeeFilterCubit()),
             BlocProvider(create: (_) => ThemeCubit(repo: FakeThemeRepo())),
           ],
-          child: const EmployeeListView(),
+          child: const EmployeeListPage(),
         ),
       ),
     );
@@ -168,7 +174,12 @@ void main() {
     await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Asha Rao'));
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Asha Rao'),
+        matching: find.byType(EmployeeSurface),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(Dialog), findsOneWidget);
@@ -259,7 +270,7 @@ void main() {
     });
   }
 
-  testWidgets('an empty company says so, and Refresh loads new employees', (
+  testWidgets('an empty company invites the first add; Refresh reloads', (
     tester,
   ) async {
     final repo = FakeEmployeeRepo([<EmployeeModel>[], sampleEmployees]);
@@ -267,8 +278,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No employees yet'), findsOneWidget);
+    expect(
+      find.text('Add your first employee to get started.'),
+      findsOneWidget,
+    );
+    // The header's Add button and the empty state's.
+    expect(find.text('Add employee'), findsNWidgets(2));
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Refresh'));
+    await tester.tap(find.byTooltip('Refresh'));
     await tester.pumpAndSettle();
 
     expect(repo.calls, 2);

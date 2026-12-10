@@ -26,6 +26,12 @@ final class EmployeeListSuccess extends EmployeeListState {
 
   int countFor(EmployeeFilter filter) => employees.where(filter.matches).length;
 
+  /// Every department in use, A–Z, for the form's suggestions.
+  List<String> get departments => {
+    for (final e in employees)
+      if (e.department?.trim() case final d? when d.isNotEmpty) d,
+  }.toList()..sort();
+
   @override
   Map<String, Object?> get fields => {'employees': employees};
 }

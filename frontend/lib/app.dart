@@ -1,22 +1,32 @@
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/config/config.dart';
-import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth/auth_cubit.dart';
+import 'package:employee_management/feature/auth/presentation/page/login_page.dart';
+import 'package:employee_management/feature/auth/presentation/page/splash_page.dart';
+import 'package:employee_management/feature/home/presentation/page/home_page.dart';
 import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
 import 'package:employee_management/injection_container.dart';
 import 'package:employee_management/shared/constant/constants.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
+import 'package:employee_management/shared/utils/extension/motion_extension.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The MaterialApp: themes (with the user's light/dark choice), debug tools
-/// and the one page.
+/// The MaterialApp: themes (with the user's light/dark choice), debug tools,
+/// and the sign-in gate that picks Splash, Login or Home.
 class App extends StatelessWidget {
   const App({super.key});
 
+  static final _navigatorKey = GlobalKey<NavigatorState>();
+  static final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<ThemeCubit>(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => sl<ThemeCubit>()),
+        BlocProvider(create: (_) => sl<AuthCubit>()..restoreSession()),
+      ],
       child: BlocBuilder<ThemeCubit, ThemeMode>(
         builder: (context, themeMode) => MaterialApp(
           title: 'Employee Management',
@@ -25,15 +35,27 @@ class App extends StatelessWidget {
           darkTheme: AppTheme.dark,
           themeMode: themeMode,
           themeAnimationStyle: _themeAnimation(context),
-          builder: (context, child) => GestureDetector(
-            // Tapping outside the search field closes the keyboard, on every page.
-            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-            child: CorextraDevToolsOverlay(
-              enabled: AppConfig.isDevToolsEnabled,
-              child: child!,
+          builder: (context, child) => BlocListener<AuthCubit, AuthState>(
+            // Signing out (or an expired session) closes any open form,
+            // dialog, sheet or snackbar: nothing of the old session stays.
+            listenWhen: (previous, current) =>
+                previous is AuthSignedIn && current is! AuthSignedIn,
+            listener: (_, _) {
+              _messengerKey.currentState?.clearSnackBars();
+              _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+            },
+            child: GestureDetector(
+              // Tapping outside a text field closes the keyboard, on every page.
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: CorextraDevToolsOverlay(
+                enabled: AppConfig.isDevToolsEnabled,
+                child: child!,
+              ),
             ),
           ),
-          home: const EmployeeListPage(),
+          navigatorKey: _navigatorKey,
+          scaffoldMessengerKey: _messengerKey,
+          home: const _AuthGate(),
         ),
       ),
     );
@@ -52,5 +74,28 @@ class App extends StatelessWidget {
             duration: kDurationSlow,
             curve: Curves.easeInOut,
           );
+  }
+}
+
+/// Shows the screen for the sign-in state; nothing else decides it.
+class _AuthGate extends StatelessWidget {
+  const _AuthGate();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AuthCubit>().state;
+
+    return FadeSlideTransition(
+      duration: context.motion(kDurationMedium),
+      child: switch (state) {
+        AuthChecking() ||
+        AuthCheckFailed() => const SplashPage(key: ValueKey('splash')),
+        AuthSignedOut(:final message) => LoginPage(
+          key: const ValueKey('login'),
+          notice: message,
+        ),
+        AuthSignedIn() => const HomePage(key: ValueKey('home')),
+      },
+    );
   }
 }

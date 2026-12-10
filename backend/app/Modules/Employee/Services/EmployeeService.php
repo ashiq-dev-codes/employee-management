@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Employee\Services;
 
+use App\Modules\Employee\DTO\EmployeeData;
 use App\Modules\Employee\DTO\EmployeeDTO;
 use App\Modules\Employee\Exceptions\EmployeeNotFoundException;
 use App\Modules\Employee\Models\Employee;
@@ -13,7 +14,7 @@ use App\Modules\Employee\Services\Contracts\EmployeeTenurePolicyInterface;
 use Carbon\CarbonImmutable;
 
 /**
- * Employee business logic: loads employees and adds service years and the highlight for today.
+ * Employee business logic: loads, adds, edits and deletes employees, and adds service years and the highlight for today.
  */
 final class EmployeeService implements EmployeeServiceInterface
 {
@@ -33,9 +34,27 @@ final class EmployeeService implements EmployeeServiceInterface
 
     public function getById(int $id): EmployeeDTO
     {
-        $employee = $this->repository->findById($id) ?? throw new EmployeeNotFoundException;
+        return $this->toDTO($this->findOrFail($id), CarbonImmutable::now());
+    }
 
-        return $this->toDTO($employee, CarbonImmutable::now());
+    public function create(EmployeeData $data): EmployeeDTO
+    {
+        return $this->toDTO($this->repository->create($data), CarbonImmutable::now());
+    }
+
+    public function update(int $id, EmployeeData $data): EmployeeDTO
+    {
+        return $this->toDTO($this->repository->update($this->findOrFail($id), $data), CarbonImmutable::now());
+    }
+
+    public function delete(int $id): void
+    {
+        $this->repository->delete($this->findOrFail($id));
+    }
+
+    private function findOrFail(int $id): Employee
+    {
+        return $this->repository->findById($id) ?? throw new EmployeeNotFoundException;
     }
 
     private function toDTO(Employee $employee, CarbonImmutable $today): EmployeeDTO

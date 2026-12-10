@@ -12,4 +12,16 @@ extension ResponseExtensions on Response {
       body,
     );
   }
+
+  /// The object under `data`. Throws [FormatException] for any other shape.
+  Map<String, dynamic> extractMapData() {
+    final body = data;
+    if (body is Map && body['data'] is Map<String, dynamic>) {
+      return body['data'] as Map<String, dynamic>;
+    }
+    throw FormatException(
+      'Expected the API envelope with an object in "data"',
+      body,
+    );
+  }
 }

@@ -8,8 +8,8 @@ abstract final class EmployeeTableColumns {
   static const service = 2;
   static const status = 2;
 
-  /// Room for the trailing chevron.
-  static const double trailing = 24;
+  /// Room for the row's ⋮ menu (a 48 dp tap target).
+  static const double trailing = 48;
 
   static const padding = EdgeInsets.symmetric(horizontal: 20);
 }

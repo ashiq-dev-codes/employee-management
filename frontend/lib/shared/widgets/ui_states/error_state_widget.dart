@@ -35,6 +35,7 @@ class ErrorStateWidget extends StatelessWidget {
   static IconData _icon(ErrorKind kind) => switch (kind) {
     ErrorKind.offline => LucideIcons.wifiOff,
     ErrorKind.timeout => LucideIcons.timer,
+    ErrorKind.unauthorized => LucideIcons.lockKeyhole,
     ErrorKind.tooManyRequests => LucideIcons.hourglass,
     ErrorKind.server => LucideIcons.serverCrash,
     ErrorKind.badData => LucideIcons.fileWarning,

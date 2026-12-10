@@ -31,8 +31,9 @@ final class EmployeeServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Counted per IP: one client calling in a loop is slowed down without affecting anyone else.
-        RateLimiter::for('employees', fn (Request $request) => Limit::perMinute(self::REQUESTS_PER_MINUTE)->by($request->ip()));
+        // Counted per signed-in user (the route authenticates first): one admin calling in a loop
+        // is slowed down without affecting the others, even behind the same IP.
+        RateLimiter::for('employees', fn (Request $request) => Limit::perMinute(self::REQUESTS_PER_MINUTE)->by((string) $request->user()?->getAuthIdentifier()));
 
         $this->loadRoutesFrom(__DIR__.'/../Routes/api.php');
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');

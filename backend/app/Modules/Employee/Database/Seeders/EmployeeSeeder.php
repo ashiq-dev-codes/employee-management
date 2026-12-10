@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace App\Modules\Employee\Database\Seeders;
 
-use App\Modules\Employee\Models\Employee;
+use App\Modules\Employee\DTO\EmployeeData;
+use App\Modules\Employee\Repositories\Contracts\EmployeeRepositoryInterface;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 /**
- * Demo employees covering every case of the spec §2 table. Dates are relative to today,
- * so the edge cases stay correct on whatever day a reviewer runs the seeder.
+ * Demo employees covering every case of the spec §2 table, each with its user. Dates are relative
+ * to today, so the edge cases stay correct on whatever day a reviewer runs the seeder.
  */
 final class EmployeeSeeder extends Seeder
 {
-    public function run(): void
+    public function run(EmployeeRepositoryInterface $employees): void
     {
         $today = CarbonImmutable::today();
 
         // [name, designation, department, joining date, active]
-        $employees = [
+        $rows = [
             ['Asha Rao', 'Engineering Manager', 'Engineering', $today->subYears(7)->subMonths(4), true],
             ['Rahul Menon', 'Senior Backend Engineer', 'Engineering', $today->subYears(5), true],          // exactly 5 years: not highlighted
             ['Priya Nair', 'Product Designer', 'Product', $today->subYears(5)->subDay(), true],          // 5 years + 1 day: highlighted
@@ -43,16 +44,16 @@ final class EmployeeSeeder extends Seeder
             ['Harish Gowda', 'Regional Sales Manager', 'Sales', $today->subYears(4), true],
         ];
 
-        foreach ($employees as $index => [$name, $designation, $department, $joiningDate, $isActive]) {
-            Employee::query()->create([
-                'employee_code' => sprintf('EMP-%04d', $index + 1),
-                'name' => $name,
-                'email' => Str::slug($name, '.').'@example.com',
-                'designation' => $designation,
-                'department' => $department,
-                'joining_date' => $joiningDate->toDateString(),
-                'is_active' => $isActive,
-            ]);
+        // Through the repository, so each employee gets its user and code exactly as the API creates them.
+        foreach ($rows as [$name, $designation, $department, $joiningDate, $isActive]) {
+            $employees->create(new EmployeeData(
+                name: $name,
+                email: Str::slug($name, '.').'@example.com',
+                designation: $designation,
+                department: $department,
+                joiningDate: $joiningDate,
+                isActive: $isActive,
+            ));
         }
     }
 }

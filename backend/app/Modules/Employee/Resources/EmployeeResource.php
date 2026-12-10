@@ -22,8 +22,8 @@ final class EmployeeResource extends JsonResource
         return [
             'id' => $employee->id,
             'employee_code' => $employee->employee_code,
-            'name' => $employee->name,
-            'email' => $employee->email,
+            'name' => $employee->user->name,
+            'email' => $employee->user->email,
             'designation' => $employee->designation,
             'department' => $employee->department,
             'joining_date' => $employee->joining_date->toDateString(),

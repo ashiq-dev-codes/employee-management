@@ -63,6 +63,9 @@ abstract final class AppTheme {
         foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
+        // Apple platforms centre a title with fewer than two actions; every
+        // bar keeps it at the start instead.
+        centerTitle: false,
       ),
       dividerTheme: DividerThemeData(
         color: colors.outlineVariant,

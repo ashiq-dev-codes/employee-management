@@ -1,13 +1,13 @@
 # Employee Management — Specification
 
-Status: **v1, agreed before coding.** Every behaviour change updates this file first, then the code.
+Status: **v2: admin sign-in and employee management, agreed before coding.** v1 was the read-only list. Every behaviour change updates this file first, then the code.
 
 ## 1. Goal
 
-A small full-stack app that lists every employee and highlights, in green, the ones who are **active** and have **more than 5 years of service**.
+A small, complete employee management system. An **admin** signs in and manages the team: add, edit, deactivate and delete employees. Every employee is listed, and the ones who are **active** and have **more than 5 years of service** are highlighted in green.
 
-- Backend: PHP / Laravel REST API
-- Frontend: Flutter app
+- Backend: PHP / Laravel REST API, token auth with Laravel Sanctum
+- Frontend: Flutter app (iOS, Android, macOS, web): a dashboard on wide screens, a mobile layout on phones
 - Database: SQLite (default), MySQL supported through `.env`
 
 ## 2. Business rule (the core of the exercise)
@@ -34,32 +34,96 @@ Decisions:
 
 ## 3. Data model
 
+Two tables with one job each: **`users` is who can sign in, `employees` is the HR record.** Every employee has a user (role `employee`); an admin is a user with no employee record.
+
+Table `users`:
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | bigint PK | |
+| `name` | string | |
+| `email` | string, unique | stored lower-case |
+| `password` | string, nullable | bcrypt hash. `null` = can't sign in (every employee today) |
+| `role` | string, indexed | `admin` or `employee` |
+| `created_at` / `updated_at` | timestamps | |
+
 Table `employees`:
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | bigint PK | |
-| `employee_code` | string, unique | e.g. `EMP-0001` |
-| `name` | string | |
-| `email` | string, unique | |
+| `user_id` | FK → `users.id`, unique | deleting the user deletes the employee |
+| `employee_code` | string, unique | `EMP-` + id padded to 4 digits (`EMP-0021`), set by the server, never edited |
 | `designation` | string | e.g. "Senior Stylist" |
-| `department` | string | e.g. "Operations" |
+| `department` | string, indexed | e.g. "Operations" |
 | `joining_date` | date | |
 | `is_active` | boolean, default `true` | |
 | `created_at` / `updated_at` | timestamps | |
 
-Seed data: about 20 employees that cover **every row of the table in section 2**, including the exact-5-years and 5-years-plus-one-day edge cases (seeded relative to today so they stay correct whenever a reviewer runs it).
+An employee's `name` and `email` are read from its user, so they exist once.
+
+Table `personal_access_tokens` (Sanctum): one row per sign-in; only a SHA-256 hash of the token is stored. Tokens expire after **7 days**.
+
+**Why two tables and not one `users` table with every column:** sign-in and HR data change for different reasons. With one table every admin would carry empty HR columns and every employee an empty password; with two, the employee list never touches passwords, an admin doesn't have to be an employee, and an employee self-service app later only means giving that employee's user a password.
+
+**Moving v1 data:** a migration creates a user (role `employee`) for every existing employee from its `name` and `email`, links it, then drops those two columns. It is reversible.
+
+Seed data:
+
+- One admin: `admin@example.com` / `password`. **Demo only**, documented in the README; change it before production.
+- About 20 employees, each with its user, covering **every row of the table in section 2**, including the exact-5-years and 5-years-plus-one-day edge cases (dates relative to today, so they stay correct whenever a reviewer runs it).
 
 ## 4. API
 
-Base path: `/api`. JSON only. No auth (out of scope for the exercise, noted in the README).
+Base path: `/api`. JSON only.
 
 Every response uses one envelope, so the app reads a single shape:
 
 - Success: `{"status": true, "message": "Employees retrieved successfully.", "data": ...}`
 - Error: `{"status": false, "message": "Employee not found.", "data": null}` with the matching HTTP status. A validation error (`422`) adds `"errors": {"field": ["..."]}`.
 
-The HTTP status code stays the source of truth; `status` repeats it as a flag for clients that prefer one. The envelope is built in exactly two places: `App\Http\Responses\ApiResponse` for success, and one exception renderer in `bootstrap/app.php` for **every** error, Laravel's own included (unknown route `404`, `405`, `422`, `500`). No controller formats JSON or catches exceptions.
+The HTTP status code stays the source of truth; `status` repeats it as a flag for clients that prefer one. The envelope is built in exactly two places: `App\Http\Responses\ApiResponse` for success, and one exception renderer in `bootstrap/app.php` for **every** error, Laravel's own included. No controller formats JSON or catches exceptions.
+
+### Authentication
+
+Laravel Sanctum **API tokens**. The app sends `Authorization: Bearer <token>` on every request. Everything except `POST /api/auth/login` needs a valid, unexpired token **of an admin**.
+
+| Status | When | Message |
+| --- | --- | --- |
+| `401` | no token, unknown, revoked or expired token | "Unauthenticated." |
+| `403` | a valid token of a non-admin | "Only admins can use this app." |
+| `422` | invalid input | "The given data was invalid." style message + `errors` |
+| `404` / `405` | unknown id or route / wrong method | status text, or "Employee not found." |
+| `429` | rate limit (below) | "Too Many Attempts." + `Retry-After` |
+| `500` | anything unexpected | "Something went wrong on our side. Please try again." (when `APP_DEBUG=false`) |
+
+### `POST /api/auth/login`
+
+Body: `{"email": "admin@example.com", "password": "password", "device_name": "Chrome"}`. `device_name` is optional (max 100) and names the token.
+
+`200`, message "Signed in successfully.":
+
+```json
+{
+  "token": "1|q8V...",
+  "token_type": "Bearer",
+  "expires_at": "2026-12-17T10:00:00+00:00",
+  "user": { "id": 1, "name": "Admin", "email": "admin@example.com", "role": "admin" }
+}
+```
+
+- Unknown email **or** wrong password → `422` with `errors.email: ["These credentials do not match our records."]`. The same message for both, so the API never reveals which emails exist. A user with no password (every employee) can't sign in.
+- Right password but not an admin → `403` "Only admins can use this app."
+- Missing or badly formed email / missing password → `422` with field errors.
+- **5 attempts a minute** per email + IP → `429`.
+
+### `GET /api/auth/me`
+
+The signed-in user, `200`, message "User retrieved successfully.", `data`: `{"id", "name", "email", "role"}`. The app calls it on launch to check a saved token.
+
+### `POST /api/auth/logout`
+
+Revokes the token used for this request. `200`, message "Signed out successfully.", `data: null`.
 
 ### `GET /api/employees`
 
@@ -89,34 +153,129 @@ Returns all employees, sorted by `name` ascending.
 - `years_of_service`: whole completed years (integer, `0` for a future date).
 - `is_highlighted`: the rule in section 2.
 
-### `GET /api/employees/{id}` *(nice to have)*
+### `GET /api/employees/{id}`
 
 The envelope with one employee in `data` (message "Employee retrieved successfully."). Unknown id → `404 {"status": false, "message": "Employee not found.", "data": null}`; a non-numeric id or unknown route → `404` in the same envelope.
 
-### Rate limit
+### `POST /api/employees`
 
-Each client (by IP address) may make **60 requests a minute** to `/api/employees*`. Request 61 inside the same minute gets `429 {"status": false, "message": "Too Many Attempts.", "data": null}` with a `Retry-After` header (seconds until the next allowed request); the count starts again a minute later. The limit is `EmployeeServiceProvider::REQUESTS_PER_MINUTE`, far above what the app needs (one request per load or refresh).
+Adds an employee and its user (role `employee`, no password) in **one transaction**. Body:
 
-Errors never leak a stack trace or internal class names. An unexpected error is `500` with "Something went wrong on our side. Please try again." when `APP_DEBUG=false`.
+```json
+{ "name": "Lina Haddad", "email": "lina.haddad@example.com", "designation": "Product Designer",
+  "department": "Product", "joining_date": "2026-12-10", "is_active": true }
+```
+
+`201`, message "Employee added successfully.", `data`: the new employee in the shape above (with its generated `employee_code`, `years_of_service` and `is_highlighted`).
+
+### `PUT /api/employees/{id}`
+
+Replaces the same six fields (employee and user, in one transaction). `200`, message "Employee updated successfully.", `data`: the employee. Unknown id → `404`.
+
+### `DELETE /api/employees/{id}`
+
+Deletes the employee **and its user**. `200`, message "Employee deleted successfully.", `data: null`. Unknown id → `404`. Admins have no employee record, so they can't be deleted through this endpoint.
+
+### Validation (create and update)
+
+| Field | Rule | Message when it fails |
+| --- | --- | --- |
+| `name` | required, text, 2–100 characters after trimming | "Enter a name." / "The name must be between 2 and 100 characters." |
+| `email` | required, a valid email, max 255, unique among **all users** (ignoring this employee's own user on update) | "Enter an email address." / "Enter a valid email address." / "This email is already in use." |
+| `designation` | required, text, max 100 | "Enter a designation." |
+| `department` | required, text, max 100 | "Enter a department." |
+| `joining_date` | required, `YYYY-MM-DD`, from `1950-01-01` to one year from today (a future date is allowed: someone who joins next month) | "Enter a joining date." / "Enter a date between 1 Jan 1950 and one year from today." |
+| `is_active` | required, boolean | "Choose whether the employee is active." |
+
+Text is trimmed and `email` lower-cased before it is checked and saved. Other fields in the body are ignored.
+
+### Rate limits
+
+- `/api/employees*`: **60 requests a minute per signed-in user** (by user id), reads and writes together. Request 61 gets `429` with `Retry-After`; the count starts again a minute later. The limit is `EmployeeServiceProvider::REQUESTS_PER_MINUTE`.
+- `POST /api/auth/login`: **5 attempts a minute per email + IP**, against password guessing. The limit is `AuthServiceProvider::LOGIN_ATTEMPTS_PER_MINUTE`.
+
+Errors never leak a stack trace or internal class names.
 
 ## 5. Flutter app
 
-One screen, **Employees**, plus an employee details sheet. Material 3, light and dark mode (following the device by default, switchable in the app), the look of a production HR tool: calm surfaces, one accent colour, the green kept for the highlight.
+The look of a production HR tool: Material 3, calm surfaces, one accent colour, the green kept for the highlight. Light and dark mode, following the device by default and switchable in the app.
 
-**Content**
+### Flow
 
-- **App bar:** fixed at the top in every state, so Sort, Refresh and Theme are always in reach: the "Employees" title, a **Sort** menu (Name A–Z · Longest service · Newest first), a **Refresh** button (pull to refresh is not obvious on desktop and web) and a **Theme** menu.
-- **Theme menu:** System (the default: follows the device's light or dark setting, live) · Light · Dark, with the current choice ticked. Its icon shows the choice (monitor, sun, moon). The whole app cross-fades to the new colours. The choice is saved on the device and used from the first frame of the next launch; a missing or unknown saved value means System.
-- **Overview:** three stat cards: Total, Active (with "% of team") and Long service (with "% of active"). Counted from the API fields, not recomputed.
-- **Toolbar, pinned while scrolling:** **search** by name, designation or department, and **filter chips** with counts: All · Long service · Active · Inactive. Search, filter and sort are client-side on the loaded list.
-- **Results line:** "Showing 8 of 20" and the legend: "5+ yrs" badge = active with more than 5 years of service.
-- **The list:**
-  - *Wide screens (≥ 1024 px):* a table: Employee (avatar, name, email) · Role (designation, department) · Joined · Service · Status. Rows react to hover.
-  - *Phones and tablets:* compact rows: avatar, name, designation · department, joined date and years of service, status chip; two columns from 768 px.
+```text
+Splash ──(no saved token)──────────────────────────▶ Login ──(signed in)──▶ Home
+   │──(saved token, GET /auth/me 200)──────────────────────────────────────▶ Home
+   │──(401 / 403: token deleted)───▶ Login, "Your session has expired. Please sign in again."
+   └──(server unreachable / error)─▶ stays on Splash with the cause and Retry (a network blip never signs anyone out)
+Home ──(Sign out, or any 401)──▶ Login
+```
+
+The screen follows the sign-in state (`AuthCubit`); there is no router. Splash, Login and Home cross-fade into each other.
+
+### Splash
+
+The brand mark scales and fades in with the app name, then a slim progress bar while the saved token is checked. No artificial delay.
+
+### Login
+
+- **Fields:** Email (email keyboard, autofill) and Password (show/hide toggle, autofill). Enter on the password submits.
+- **Client checks** before calling the API: email required and well formed, password required.
+- **Server answers:** `422` → the message under the email field; `403` → a banner "Only admins can use this app."; `429` and network errors → a banner with the message from the error table (section 5, States).
+- **Sign in** button shows a spinner and the form is locked while signing in.
+- **Wide (≥ 840 px):** split screen: a brand panel on the left (gradient, "Manage your team", three short benefits), the form in a card on the right. **Narrow:** the brand mark and title above the form.
+
+### Session
+
+- The token is kept in the platform's **secure storage** (Keychain on iOS and macOS, Keystore-encrypted storage on Android, browser storage on web) and sent as `Authorization: Bearer` on every request.
+- Any `401` after sign-in signs out with "Your session has expired. Please sign in again." on the Login screen.
+- **Sign out** (account menu): calls `POST /auth/logout` (best effort), deletes the token, shows Login.
+
+### Home: one shell, three sizes
+
+| Width | Layout |
+| --- | --- |
+| **≥ 1200 px** | **Dashboard style:** a sidebar on the left (brand, **Dashboard**, **Employees**; at the bottom the Theme menu and the admin's card with **Sign out**), each page with its own header (title, actions) and scrolling content |
+| **600–1199 px** | A navigation rail (icons + labels) with the same destinations; Theme and account at the rail's foot |
+| **< 600 px** | **Mobile style:** app bar (page title, Theme, account menu with Sign out), **bottom navigation bar** (Dashboard, Employees), a floating **Add** button on Employees |
+
+Switching destinations cross-fades the page. Both pages share one loaded employee list (one request), refreshed by pull to refresh or the Refresh button.
+
+### Dashboard page
+
+- A greeting ("Good morning, Admin") and today's date.
+- **Stat cards:** Total, Active ("% of team"), Long service ("% of active"), Inactive. Counts count up.
+- **Departments:** one bar per department with its head count; the green part of each bar is its long-service employees.
+- **Long service:** the highlighted employees with the longest service first (avatar, name, years) and **View all**, which opens Employees filtered to Long service.
+- **Recent joiners:** the five latest joining dates.
+- Wide: a two-column grid of cards; narrow: stacked.
+
+### Employees page
+
+Everything v1 had, now with management:
+
+- **Header:** title, Sort menu (Name A–Z · Longest service · Newest first), Refresh, and **Add employee** (a button on wide screens, the floating button on phones).
+- **Overview, pinned toolbar** (search by name, designation or department; filter chips with counts: All · Long service · Active · Inactive), **results line** with the legend.
+- **The list:** a table when the content area is ≥ 1024 px (Employee · Role · Joined · Service · Status · actions), compact rows below it (two columns from 768 px). Table rows have a **⋮ menu** (Edit, Delete).
 - **Highlighted employee:** green tint, a green accent bar on the leading edge **and** a "5+ yrs" badge with an icon, so the meaning isn't carried by colour alone.
-- **Details:** tapping an employee opens a bottom sheet on phones, a dialog on wide screens: avatar, name, designation, status, badge, then employee ID, email (with **Copy**), department, joining date and service. A highlighted employee gets a short line explaining why. Built from the loaded list, no extra request.
+- **Details:** tapping an employee opens a bottom sheet on phones, a dialog on wide screens (as v1), with **Edit** and **Delete** buttons.
 
-**States:**
+### Employee form (add and edit)
+
+- A dialog (up to 560 px wide) from 600 px, a full-screen page on phones. Title "Add employee" or "Edit employee"; edit shows the employee code.
+- **Fields:** Name, Email, Designation, Department (suggests the departments that already exist as you type), Joining date (date picker, shown as "10 Dec 2026"), Active (switch).
+- **Validation:** the section 4 rules, checked in the app when a field is left and on Save; `422` errors from the server appear under the matching field.
+- **Save** shows a spinner and locks the form. Closing with unsaved changes asks "Discard changes?".
+- **On success:** the form closes, a snackbar says "Lina Haddad added" or "Changes saved", and the list updates in place with the employee the server returned (its highlight comes from the server, never computed in the app).
+
+### Delete
+
+A confirmation dialog: "Delete Asha Rao?" / "This removes their employee record and account. This can't be undone." with Cancel and a red **Delete**. On success the row disappears and a snackbar says "Asha Rao deleted"; on failure a snackbar gives the reason and the row stays.
+
+### Theme menu
+
+System (the default: follows the device's light or dark setting, live) · Light · Dark, with the current choice ticked. Its icon shows the choice (monitor, sun, moon). The whole app cross-fades to the new colours. The choice is saved on the device and used from the first frame of the next launch; a missing or unknown saved value means System.
+
+### States
 
 - *Loading:* a skeleton of the real layout with a **shimmer**: a soft light band sweeping across the grey shapes (static when the OS asks to reduce motion).
 - *Error:* "Couldn't load employees", an icon and a message that match the cause, and **Retry**:
@@ -130,63 +289,97 @@ One screen, **Employees**, plus an employee details sheet. Material 3, light and
   | A body the app can't read | file warning | The server sent data the app could not read. |
   | Anything else | warning | Something went wrong. Please try again. |
 
-  Raw exception text is never shown. A failed **refresh** keeps the list on screen and shows the same message in a snackbar.
-- *Empty:* "No employees yet" ("Employees will appear here once they're added.") with a **Refresh** button; or "No matches" naming the search ("Nothing matches "xyz" in Inactive.") with **Clear filters**.
+  Raw exception text is never shown. A failed **refresh**, save or delete keeps the screen as it was and shows the message in a snackbar (a save failure in the form itself).
+- *Empty:* "No employees yet" ("Add your first employee to get started.") with **Add employee**; or "No matches" naming the search ("Nothing matches "xyz" in Inactive.") with **Clear filters**.
 
-**Responsive:** content capped at a readable max width and centred; works from a small phone to a wide desktop window, portrait and landscape. Survives 200% text scale.
+### Responsive, motion, accessibility
 
-**Motion:** staggered fade-and-slide entrance for rows, counts that count up, animated transitions between states, hover and press feedback, 150–350 ms. Turned off when the OS asks to reduce motion.
+- Works from a small phone to a wide desktop window, portrait and landscape; content capped at a readable width. Survives 200% text on every screen.
+- Motion: splash entrance, cross-fades between Splash, Login and Home and between destinations, staggered row entrance, count-up numbers, dialogs that scale in, hover and press feedback, 150–350 ms. All of it off when the OS asks to reduce motion.
+- Every action has a label for screen readers; tap targets at least 48 dp; forms work with the keyboard alone (Tab order, Enter to submit, Esc closes a dialog).
 
 **Config:** API base URL from `--dart-define=API_BASE_URL=...`; without it, `http://127.0.0.1:8000/api`, or `http://10.0.2.2:8000/api` on Android (the emulator's address for the host computer).
 
-**Stack and structure:** the zero_40_flutter feature structure, feature-first. `flutter_bloc` (Cubit), `get_it`, `dio`, `corextra` (models, state equality, breakpoints, motion), `lucide_icons_flutter`. Full folder tree and rules in [frontend/AGENTS.md](../frontend/AGENTS.md).
+**Stack and structure:** the zero_40_flutter feature structure, feature-first. `flutter_bloc` (Cubit), `get_it`, `dio`, `corextra` (models, state equality, breakpoints, motion), `lucide_icons_flutter`, `shared_preferences` (theme), `flutter_secure_storage` (token). Full folder tree and rules in [frontend/AGENTS.md](../frontend/AGENTS.md).
 
 ```text
 lib/
-├── core/model/employee/employee_model.dart   # EmployeeModel with CorextraJsonModel
-├── feature/theme/     # ThemeRepo (saved on the device), ThemeCubit (System · Light · Dark), the app bar's ThemeMenu
-└── feature/employee/
-    ├── domain/        # EmployeeDataSource, EmployeeRepo (abstract classes)
-    ├── data/          # EmployeeDataSourceImpl (Dio `api`), EmployeeRepoImpl
-    └── presentation/  # EmployeeListCubit (load, refresh), EmployeeFilterCubit (chip, search, sort), page, widget/
+├── core/model/        # EmployeeModel, UserModel (CorextraJsonModel)
+├── feature/auth/      # token storage, AuthRepo, AuthCubit (app-wide sign-in state), LoginCubit, Splash and Login pages
+├── feature/home/      # the shell: sidebar / rail / bottom bar, account menu
+├── feature/employee/  # EmployeeRepo (list, add, edit, delete), list + filter + form cubits, Dashboard and Employees pages, form, details
+└── feature/theme/     # ThemeRepo (saved on the device), ThemeCubit, ThemeMenu
 ```
 
 ## 6. Backend structure
 
-API-only Laravel with **self-contained modules**: everything the feature owns lives in `app/Modules/Employee/`, including its migration, factory, seeder and exception. Same layering as the epic_api backend (controllers → services → repositories, interfaces in `Contracts/`), without global helpers or code scattered across `app/`. The one piece shared by every module, the response envelope, is a single class in `app/Http/Responses/`. Full folder tree and rules in [backend/AGENTS.md](../backend/AGENTS.md).
+API-only Laravel with **self-contained modules**: everything a feature owns lives in `app/Modules/<Module>/`, including its migrations, factory, seeder and exceptions. Same layering as the epic_api backend (controllers → services → repositories, interfaces in `Contracts/`), without global helpers or code scattered across `app/`. The one piece shared by every module, the response envelope, is a single class in `app/Http/Responses/`. Full folder tree and rules in [backend/AGENTS.md](../backend/AGENTS.md).
+
+**`Auth` module** (sign-in, users, roles):
 
 | Folder | Classes |
 | --- | --- |
-| `Controllers/` | `EmployeeController` (`index`, `show`): one line each, returns `ApiResponse::success(...)` with a Resource |
-| `Services/` | `EmployeeService` (builds DTOs for today), `EmployeeTenurePolicy` (the section 2 rule), both behind interfaces in `Services/Contracts/` |
-| `Repositories/` | `EmployeeRepository` (queries) behind `Repositories/Contracts/EmployeeRepositoryInterface` |
-| `Models/`, `DTO/` | `Employee` (Eloquent), `EmployeeDTO` (model + years + highlight) |
-| `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeNotFoundException` (a 404 the shared renderer formats) |
-| `Database/` | migration, `EmployeeFactory`, `EmployeeSeeder` |
-| `Routes/`, `Providers/` | `api.php`, `EmployeeServiceProvider` (bindings + loads routes and migrations) |
+| `Controllers/` | `AuthController` (`login`, `me`, `logout`) |
+| `Requests/` | `LoginRequest` |
+| `Services/` | `AuthService` behind `Services/Contracts/AuthServiceInterface`: checks credentials and role, issues and revokes tokens |
+| `Repositories/` | `UserRepository` behind `Repositories/Contracts/UserRepositoryInterface` |
+| `Models/`, `Enums/` | `User` (Eloquent, `HasApiTokens`), `UserRole` (`admin`, `employee`) |
+| `Middleware/` | `EnsureUserIsAdmin` (alias `admin`): `403` for anyone else |
+| `Resources/` | `UserResource`, `AuthTokenResource` |
+| `Database/` | `users` and `personal_access_tokens` migrations, `UserFactory`, `AdminSeeder` |
+| `Routes/`, `Providers/` | `api.php`, `AuthServiceProvider` (bindings, login rate limit, `admin` alias, routes, migrations) |
+
+**`Employee` module** (the HR records and the rule):
+
+| Folder | Classes |
+| --- | --- |
+| `Controllers/` | `EmployeeController` (`index`, `show`, `store`, `update`, `destroy`): one line each |
+| `Requests/` | `StoreEmployeeRequest`, `UpdateEmployeeRequest` (the section 4 table; shared rules in one place) |
+| `Services/` | `EmployeeService` (builds DTOs for today, add / edit / delete), `EmployeeTenurePolicy` (the section 2 rule), both behind interfaces |
+| `Repositories/` | `EmployeeRepository` (queries; writes employee + user in one transaction) behind its interface |
+| `Models/`, `DTO/` | `Employee` (Eloquent, `belongsTo` user), `EmployeeData` (validated input), `EmployeeDTO` (model + years + highlight) |
+| `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeNotFoundException` |
+| `Database/` | migrations (incl. moving v1 names and emails into `users`), `EmployeeFactory`, `EmployeeSeeder` |
+| `Routes/`, `Providers/` | `api.php` (`auth:sanctum`, `admin`, `throttle:employees`), `EmployeeServiceProvider` |
+
+**Dependency direction:** `Employee` depends on `Auth` (an employee *has* a user), never the reverse. `Employee` uses `Auth`'s `User` model only for the Eloquent relation and the shared transaction.
 
 ## 7. Tests (acceptance)
 
 Backend (PHPUnit):
 
 - [x] Unit: every row of the section 2 table against `EmployeeTenurePolicy`, with fixed dates (incl. 29 Feb both ways).
-- [x] Feature: `GET /api/employees` returns 200 in the envelope, all employees, sorted by name, exact JSON keys of section 4 (time frozen).
-- [x] Feature: `GET /api/employees/{id}` returns the envelope with `status: false` and a `404` for an unknown id; unknown routes and wrong methods use the same envelope.
-- [x] Feature: request 61 in a minute from one client gets `429` in the envelope with `Retry-After`; a minute later requests are allowed again.
+- [x] Auth: login returns a token, `expires_at` and the user; unknown email and wrong password give the **same** `422`; an employee (even with a password) gets `403`; a user without a password can't sign in; attempt 6 in a minute gets `429`; `me` returns the user; `logout` revokes the token (then `me` is `401`); no token, a bad token and an expired token get the `401` envelope.
+- [x] Access: every employee endpoint is `401` without a token and `403` with an employee's token.
+- [x] List and show: `200` in the envelope, all employees sorted by name, exact JSON keys of section 4 (time frozen); `404` envelope for an unknown id; unknown routes and wrong methods use the envelope.
+- [x] Create: `201`, generated `employee_code`, a user with role `employee` and no password, highlight computed; every validation rule in section 4 gives its `422` field error (incl. a duplicate email, also an admin's).
+- [x] Update: both tables change; keeping your own email is allowed, taking another user's is not; unknown id `404`.
+- [x] Delete: the employee and its user are gone; unknown id `404`.
+- [x] Rate limit: request 61 in a minute from one user gets `429` with `Retry-After`; another user is unaffected; a minute later requests work again.
+- [x] Migration: v1 employees get users with their names and emails, and `down()` puts them back.
 
 Flutter:
 
-- [x] `EmployeeModel.fromJson` reads the API shape; loose types convert, missing values never crash or turn a card green.
-- [x] Cubits (fake repo): loading → success, loading → failure, Retry, refresh keeps the list on failure; filter, search and sort.
-- [x] The envelope: `data` is read from a success body; a body without a list under `data` is an error, never an empty list; the server's `message` is what an error shows.
-- [x] Widget: a highlighted employee shows the badge and green accent; a non-highlighted one doesn't; error → Retry → list; filter, no matches, clear filters, empty list; tapping an employee opens the details.
-- [x] Widget: at 200% text the list and the details fit, without overflow, on a phone, a tablet and a desktop width.
-- [x] States: every error cause above gives its message (the backend's own message when it sent one, never raw exception text); a `429` on load shows the wait message and Retry; "No employees yet" has a Refresh button that loads the list; "No matches" names the search.
-- [x] Theme: the saved choice is read back (missing or unknown → System) and a new choice is saved; the cubit starts from the saved choice and switches; picking Dark in the menu turns the app dark and ticks Dark.
+- [x] Models: `EmployeeModel` and `UserModel` read the API shapes; loose types convert, missing values never crash or turn a card green.
+- [x] Envelope and errors: `data` is read from a success body, any other shape is an error; every error cause in the States table gives its message; `422` field errors are read per field.
+- [x] Auth: no saved token → Login; saved token + `me` `200` → Home; `me` `401` → token deleted, Login with the expired message; server unreachable → Splash with Retry, token kept; sign in saves the token and its header is sent; sign out deletes it; a `401` on any later request → Login.
+- [x] Login form: empty and malformed email, empty password; server `422` under the email field; `403` banner; spinner while signing in.
+- [x] Employee list cubit: load, refresh, failure, and in-place add / edit / delete from the server's answer.
+- [x] Employee form: client validation; `422` errors under the right fields; add and edit send the right body; discard-changes prompt.
+- [x] Delete: confirmation, then the row is gone; a failure keeps the row and explains why.
+- [x] Shell: bottom bar on a phone, rail on a tablet, sidebar on a desktop; switching destinations; Sign out.
+- [x] Dashboard: stat counts, department bars and long-service list from a sample list; View all opens Employees on Long service.
+- [x] Widget: highlighted vs not; filters, search, sort, details, empty, no matches; theme menu.
+- [x] 200% text fits, without overflow, on Login, Dashboard, Employees, the form and the details at phone, tablet and desktop widths.
 
 ## 8. Out of scope
 
-Auth, create/edit/delete, server-side pagination and search, deployment. Listed in the README as "what I'd add next".
+- Password reset, and managing admins in the app (admins are created by the seeder; more can be added with `php artisan tinker`).
+- Employees signing in (an employee self-service app): the data model is ready for it (section 3).
+- Server-side pagination, search and filters (right for tens of employees; they move to the API with thousands).
+- Audit log, photos, departments as their own table, deployment.
+
+Listed in the README as "What I'd add next".
 
 ## 9. Optional bonus (only if the core is submitted with time to spare)
 

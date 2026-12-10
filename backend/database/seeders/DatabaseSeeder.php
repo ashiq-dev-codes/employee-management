@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Modules\Auth\Database\Seeders\AdminSeeder;
 use App\Modules\Employee\Database\Seeders\EmployeeSeeder;
 use Illuminate\Database\Seeder;
 
@@ -14,6 +15,6 @@ final class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(EmployeeSeeder::class);
+        $this->call([AdminSeeder::class, EmployeeSeeder::class]);
     }
 }

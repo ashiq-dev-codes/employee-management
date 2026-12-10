@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
 import 'package:employee_management/feature/employee/presentation/extension/employee_display_extension.dart';
+import 'package:employee_management/feature/employee/presentation/widget/employee_actions.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_avatar.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/highlight_badge.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/status_chip.dart';
@@ -14,20 +15,34 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens [EmployeeDetails]: a bottom sheet on phones, a dialog from tablets up.
+/// Opens [EmployeeDetails]: a bottom sheet on phones, a dialog from tablets
+/// up. Edit and Delete close it first, then run on the page's [context],
+/// which holds the employee list.
 Future<void> showEmployeeDetails(BuildContext context, EmployeeModel employee) {
   final isWide = ResponsiveBreakpoints.valueOf(
     MediaQuery.sizeOf(context).width,
     base: false,
     lg: true,
   );
+  Widget details(BuildContext sheetContext) => EmployeeDetails(
+    employee: employee,
+    showClose: isWide,
+    onEdit: () {
+      Navigator.of(sheetContext).pop();
+      editEmployee(context, employee);
+    },
+    onDelete: () {
+      Navigator.of(sheetContext).pop();
+      deleteEmployee(context, employee);
+    },
+  );
   if (isWide) {
     return showDialog<void>(
       context: context,
-      builder: (_) => Dialog(
+      builder: (sheetContext) => Dialog(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: EmployeeDetails(employee: employee, showClose: true),
+          child: details(sheetContext),
         ),
       ),
     );
@@ -36,7 +51,7 @@ Future<void> showEmployeeDetails(BuildContext context, EmployeeModel employee) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => EmployeeDetails(employee: employee),
+    builder: details,
   );
 }
 
@@ -46,9 +61,13 @@ class EmployeeDetails extends StatelessWidget {
     super.key,
     required this.employee,
     this.showClose = false,
+    this.onEdit,
+    this.onDelete,
   });
 
   final EmployeeModel employee;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   /// A close button for the dialog; the bottom sheet has its drag handle.
   final bool showClose;
@@ -141,6 +160,33 @@ class EmployeeDetails extends StatelessWidget {
               ),
             ],
           ),
+          if (onEdit != null || onDelete != null) ...[
+            kHeight20,
+            Row(
+              spacing: 12,
+              children: [
+                if (onDelete != null)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onDelete,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      icon: const Icon(LucideIcons.trash2, size: 18),
+                      label: const Text('Delete'),
+                    ),
+                  ),
+                if (onEdit != null)
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(LucideIcons.pencil, size: 18),
+                      label: const Text('Edit'),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

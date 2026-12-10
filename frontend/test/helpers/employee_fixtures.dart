@@ -1,3 +1,4 @@
+import 'package:employee_management/core/model/employee/employee_input.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
 import 'package:employee_management/feature/employee/domain/repo/employee_repo.dart';
 
@@ -50,12 +51,17 @@ final sampleEmployees = [
 ];
 
 /// Answers each `getEmployees()` call with the next item in [responses]: a list
-/// is returned, anything else is thrown. The last item repeats.
+/// is returned, anything else is thrown. The last item repeats. Writes record
+/// their input and answer like the server would, or throw [writeError].
 class FakeEmployeeRepo implements EmployeeRepo {
-  FakeEmployeeRepo(this.responses);
+  FakeEmployeeRepo(this.responses, {this.writeError});
 
   final List<Object> responses;
+  Object? writeError;
   int calls = 0;
+  final added = <EmployeeInput>[];
+  final updated = <(int, EmployeeInput)>[];
+  final deleted = <int>[];
 
   @override
   Future<List<EmployeeModel>> getEmployees() async {
@@ -64,4 +70,40 @@ class FakeEmployeeRepo implements EmployeeRepo {
     if (response is List<EmployeeModel>) return response;
     throw response;
   }
+
+  @override
+  Future<EmployeeModel> addEmployee(EmployeeInput input) async {
+    _throwIfFailing();
+    added.add(input);
+    return employeeFromInput(100 + added.length, input);
+  }
+
+  @override
+  Future<EmployeeModel> updateEmployee(int id, EmployeeInput input) async {
+    _throwIfFailing();
+    updated.add((id, input));
+    return employeeFromInput(id, input);
+  }
+
+  @override
+  Future<void> deleteEmployee(int id) async {
+    _throwIfFailing();
+    deleted.add(id);
+  }
+
+  void _throwIfFailing() {
+    if (writeError case final error?) throw error;
+  }
 }
+
+/// What the server answers after saving [input] as employee [id].
+EmployeeModel employeeFromInput(int id, EmployeeInput input) => employee(
+  id: id,
+  name: input.name.trim(),
+  designation: input.designation.trim(),
+  department: input.department.trim(),
+  isActive: input.isActive,
+  joiningDate: input.joiningDate,
+  yearsOfService: 0,
+  isHighlighted: false,
+);

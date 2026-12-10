@@ -6,7 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 part 'employee_list_state.dart';
 
-/// Loads every employee for the employee list page.
+/// The loaded employees, shared by the Dashboard and Employees pages: load,
+/// refresh, and in-place updates after an add, edit or delete.
 class EmployeeListCubit extends Cubit<EmployeeListState> {
   EmployeeListCubit({required this.repo}) : super(const EmployeeListInitial());
 
@@ -37,5 +38,35 @@ class EmployeeListCubit extends Cubit<EmployeeListState> {
     } catch (e) {
       return e;
     }
+  }
+
+  /// Puts the employee the server returned after an add or edit into the
+  /// list, replacing the old copy. Its highlight comes from the server.
+  void upsert(EmployeeModel employee) {
+    final current = state;
+    if (current is! EmployeeListSuccess) return;
+    final others = current.employees.where((e) => e.id != employee.id);
+    emit(EmployeeListSuccess(employees: [...others, employee]));
+  }
+
+  /// Deletes on the server, then from the list. Returns the error when it
+  /// fails (the row stays and the page explains why), or null.
+  Future<Object?> delete(EmployeeModel employee) async {
+    final id = employee.id;
+    if (id == null) return null;
+    try {
+      await repo.deleteEmployee(id);
+    } catch (e) {
+      return e;
+    }
+    final current = state;
+    if (!isClosed && current is EmployeeListSuccess) {
+      emit(
+        EmployeeListSuccess(
+          employees: current.employees.where((e) => e.id != id).toList(),
+        ),
+      );
+    }
+    return null;
   }
 }

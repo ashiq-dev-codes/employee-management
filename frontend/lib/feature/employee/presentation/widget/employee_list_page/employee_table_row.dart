@@ -1,5 +1,6 @@
 import 'package:employee_management/core/model/employee/employee_model.dart';
 import 'package:employee_management/feature/employee/presentation/extension/employee_display_extension.dart';
+import 'package:employee_management/feature/employee/presentation/widget/employee_actions.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_avatar.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_table_columns.dart';
@@ -35,6 +36,8 @@ class EmployeeTableRow extends StatelessWidget {
       isHighlighted: employee.isHighlighted,
       semanticsLabel: employee.semanticsLabel,
       onTap: onTap,
+      trailing: _RowMenu(employee: employee),
+      trailingEnd: EmployeeTableColumns.padding.right,
       child: Padding(
         padding: EmployeeTableColumns.padding.copyWith(top: 14, bottom: 14),
         child: Row(
@@ -95,10 +98,8 @@ class EmployeeTableRow extends StatelessWidget {
               flex: EmployeeTableColumns.status,
               children: [StatusChip(isActive: employee.isActive)],
             ),
-            SizedBox(
-              width: EmployeeTableColumns.trailing,
-              child: Icon(LucideIcons.chevronRight, size: 18, color: muted),
-            ),
+            // Room for the ⋮ menu, which the surface places above its tap layer.
+            const SizedBox(width: EmployeeTableColumns.trailing),
           ],
         ),
       ),
@@ -124,6 +125,48 @@ class _Cell extends StatelessWidget {
           children: children,
         ),
       ),
+    );
+  }
+}
+
+enum _RowAction { edit, delete }
+
+/// Edit and Delete for one row, without opening the details first.
+class _RowMenu extends StatelessWidget {
+  const _RowMenu({required this.employee});
+
+  final EmployeeModel employee;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+
+    return PopupMenuButton<_RowAction>(
+      tooltip: 'Actions for ${employee.displayName}',
+      icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
+      onSelected: (action) => switch (action) {
+        _RowAction.edit => editEmployee(context, employee),
+        _RowAction.delete => deleteEmployee(context, employee),
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: _RowAction.edit,
+          child: Row(
+            spacing: 12,
+            children: [Icon(LucideIcons.pencil, size: 18), Text('Edit')],
+          ),
+        ),
+        PopupMenuItem(
+          value: _RowAction.delete,
+          child: Row(
+            spacing: 12,
+            children: [
+              Icon(LucideIcons.trash2, size: 18, color: error),
+              Text('Delete', style: TextStyle(color: error)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

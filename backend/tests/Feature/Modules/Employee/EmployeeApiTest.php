@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Modules\Employee;
 
+use App\Modules\Auth\Models\User;
 use App\Modules\Employee\Models\Employee;
 use App\Modules\Employee\Providers\EmployeeServiceProvider;
 use App\Modules\Employee\Services\Contracts\EmployeeServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use RuntimeException;
 use Tests\TestCase;
 
 /**
- * GET /api/employees and /api/employees/{id} end to end: route, module, database, envelope (spec §4).
+ * GET /api/employees and /api/employees/{id} end to end as an admin: route, module, database, envelope (spec §4).
  */
 final class EmployeeApiTest extends TestCase
 {
@@ -35,13 +37,14 @@ final class EmployeeApiTest extends TestCase
     {
         parent::setUp();
         $this->travelTo('2026-12-09 10:00:00');
+        $this->actingAsAdmin();
     }
 
     public function test_list_returns_every_employee_sorted_by_name_with_the_spec_shape(): void
     {
-        Employee::factory()->create(['name' => 'Zara Khan']);
-        Employee::factory()->create(['name' => 'Asha Rao']);
-        Employee::factory()->create(['name' => 'Meera Iyer']);
+        Employee::factory()->withUser(['name' => 'Zara Khan'])->create();
+        Employee::factory()->withUser(['name' => 'Asha Rao'])->create();
+        Employee::factory()->withUser(['name' => 'Meera Iyer'])->create();
 
         $response = $this->getJson('/api/employees');
 
@@ -54,11 +57,11 @@ final class EmployeeApiTest extends TestCase
 
     public function test_list_highlights_only_active_employees_with_more_than_5_years(): void
     {
-        Employee::factory()->joinedOn('2019-12-09')->create(['name' => 'Active 7 years']);
-        Employee::factory()->joinedOn('2021-12-09')->create(['name' => 'Active exactly 5 years']);
-        Employee::factory()->joinedOn('2021-12-08')->create(['name' => 'Active 5 years + 1 day']);
-        Employee::factory()->joinedOn('2016-12-09')->inactive()->create(['name' => 'Inactive 10 years']);
-        Employee::factory()->joinedOn('2027-01-09')->create(['name' => 'Joins next month']);
+        Employee::factory()->joinedOn('2019-12-09')->withUser(['name' => 'Active 7 years'])->create();
+        Employee::factory()->joinedOn('2021-12-09')->withUser(['name' => 'Active exactly 5 years'])->create();
+        Employee::factory()->joinedOn('2021-12-08')->withUser(['name' => 'Active 5 years + 1 day'])->create();
+        Employee::factory()->joinedOn('2016-12-09')->inactive()->withUser(['name' => 'Inactive 10 years'])->create();
+        Employee::factory()->joinedOn('2027-01-09')->withUser(['name' => 'Joins next month'])->create();
 
         $byName = collect($this->getJson('/api/employees')->assertOk()->json('data'))->keyBy('name');
 
@@ -79,15 +82,23 @@ final class EmployeeApiTest extends TestCase
         ]);
     }
 
+    public function test_list_leaves_out_admins_because_they_have_no_employee_record(): void
+    {
+        Employee::factory()->create();
+
+        $this->getJson('/api/employees')->assertOk()->assertJsonCount(1, 'data');
+    }
+
     public function test_show_returns_one_employee(): void
     {
-        $employee = Employee::factory()->joinedOn('2019-12-09')->create([
-            'employee_code' => 'EMP-0001',
-            'name' => 'Asha Rao',
-            'email' => 'asha.rao@example.com',
-            'designation' => 'Engineering Manager',
-            'department' => 'Engineering',
-        ]);
+        $employee = Employee::factory()
+            ->joinedOn('2019-12-09')
+            ->withUser(['name' => 'Asha Rao', 'email' => 'asha.rao@example.com'])
+            ->create([
+                'employee_code' => 'EMP-0001',
+                'designation' => 'Engineering Manager',
+                'department' => 'Engineering',
+            ]);
 
         $this->getJson("/api/employees/{$employee->id}")
             ->assertOk()
@@ -128,14 +139,18 @@ final class EmployeeApiTest extends TestCase
             ->assertExactJsonStructure(['status', 'message', 'data'])
             ->assertJson(['status' => false, 'data' => null]);
 
-        $this->postJson('/api/employees')
+        $this->deleteJson('/api/employees')
             ->assertMethodNotAllowed()
             ->assertJson(['status' => false, 'data' => null])
             ->assertHeader('Allow');
     }
 
-    public function test_too_many_requests_get_429_in_the_envelope_until_the_minute_passes(): void
+    public function test_request_61_from_one_user_gets_429_while_another_user_is_unaffected(): void
     {
+        $first = User::factory()->admin()->create();
+        $second = User::factory()->admin()->create();
+
+        Sanctum::actingAs($first);
         for ($i = 0; $i < EmployeeServiceProvider::REQUESTS_PER_MINUTE; $i++) {
             $this->getJson('/api/employees')->assertOk();
         }
@@ -145,7 +160,11 @@ final class EmployeeApiTest extends TestCase
             ->assertExactJson(['status' => false, 'message' => 'Too Many Attempts.', 'data' => null])
             ->assertHeader('Retry-After');
 
+        Sanctum::actingAs($second);
+        $this->getJson('/api/employees')->assertOk();
+
         $this->travel(61)->seconds();
+        Sanctum::actingAs($first);
         $this->getJson('/api/employees')->assertOk();
     }
 

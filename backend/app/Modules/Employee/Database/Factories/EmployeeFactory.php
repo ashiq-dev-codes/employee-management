@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Employee\Database\Factories;
 
+use App\Modules\Auth\Models\User;
 use App\Modules\Employee\Models\Employee;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Random but valid employees for tests.
+ * Random but valid employees for tests, each with its own user (role employee, no password).
  *
  * @extends Factory<Employee>
  */
@@ -19,14 +20,19 @@ final class EmployeeFactory extends Factory
     public function definition(): array
     {
         return [
+            'user_id' => User::factory(),
             'employee_code' => fake()->unique()->numerify('EMP-####'),
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
             'designation' => fake()->jobTitle(),
             'department' => fake()->randomElement(['Engineering', 'Product', 'Operations', 'Sales', 'Support']),
             'joining_date' => fake()->dateTimeBetween('-12 years', '-1 month')->format('Y-m-d'),
             'is_active' => true,
         ];
+    }
+
+    /** @param  array<string, mixed>  $attributes  User columns, e.g. name and email. */
+    public function withUser(array $attributes): self
+    {
+        return $this->for(User::factory()->state($attributes));
     }
 
     public function inactive(): self

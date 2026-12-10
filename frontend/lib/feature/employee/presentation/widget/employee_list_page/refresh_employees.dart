@@ -4,12 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Reloads the list in place, for pull to refresh and the Refresh button.
-/// If it fails, the list stays on screen and a snackbar says why.
+/// If it fails, the list stays on screen and a snackbar says why (except a
+/// `401`: the app is already on its way to Login).
 Future<void> refreshEmployees(BuildContext context) async {
   // Read before the await: the context may be gone when the call returns.
   final messenger = ScaffoldMessenger.of(context);
   final error = await context.read<EmployeeListCubit>().refresh();
-  if (error == null) return;
+  if (error == null || ErrorHandler.kindOf(error) == ErrorKind.unauthorized) {
+    return;
+  }
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(

@@ -32,4 +32,22 @@ void main() {
       );
     },
   );
+
+  test('reads an object in the envelope, and throws on anything else', () {
+    expect(
+      _response({
+        'status': true,
+        'message': 'Employee added successfully.',
+        'data': {'id': 7},
+      }).extractMapData(),
+      {'id': 7},
+    );
+    expect(
+      () => _response({
+        'data': [1],
+      }).extractMapData(),
+      throwsFormatException,
+    );
+    expect(() => _response('<html>').extractMapData(), throwsFormatException);
+  });
 }
