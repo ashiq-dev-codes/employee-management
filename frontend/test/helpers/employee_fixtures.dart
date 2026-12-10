@@ -10,6 +10,7 @@ EmployeeModel employee({
   bool isActive = true,
   int yearsOfService = 7,
   bool isHighlighted = true,
+  DateTime? joiningDate,
 }) {
   return EmployeeModel(
     id: id,
@@ -18,7 +19,7 @@ EmployeeModel employee({
     email: '${name.toLowerCase().replaceAll(' ', '.')}@example.com',
     designation: designation,
     department: department,
-    joiningDate: DateTime(2019, 8, 9),
+    joiningDate: joiningDate ?? DateTime(2019, 8, 9),
     isActive: isActive,
     yearsOfService: yearsOfService,
     isHighlighted: isHighlighted,
@@ -34,6 +35,7 @@ final sampleEmployees = [
     designation: 'Backend Engineer',
     yearsOfService: 5,
     isHighlighted: false,
+    joiningDate: DateTime(2021, 6, 1),
   ),
   employee(
     id: 3,
@@ -43,6 +45,7 @@ final sampleEmployees = [
     isActive: false,
     yearsOfService: 10,
     isHighlighted: false,
+    joiningDate: DateTime(2016, 3, 1),
   ),
 ];
 

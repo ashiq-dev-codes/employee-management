@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Modules\Employee;
 
 use App\Modules\Employee\Models\Employee;
+use App\Modules\Employee\Services\Contracts\EmployeeServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
- * GET /api/employees and /api/employees/{id} end to end: route, module, database, JSON (spec §4).
+ * GET /api/employees and /api/employees/{id} end to end: route, module, database, envelope (spec §4).
  */
 final class EmployeeApiTest extends TestCase
 {
@@ -43,7 +45,8 @@ final class EmployeeApiTest extends TestCase
         $response = $this->getJson('/api/employees');
 
         $response->assertOk()
-            ->assertExactJsonStructure(['data' => ['*' => self::EMPLOYEE_KEYS]])
+            ->assertExactJsonStructure(['status', 'message', 'data' => ['*' => self::EMPLOYEE_KEYS]])
+            ->assertJson(['status' => true, 'message' => 'Employees retrieved successfully.'])
             ->assertJsonCount(3, 'data');
         $this->assertSame(['Asha Rao', 'Meera Iyer', 'Zara Khan'], $response->json('data.*.name'));
     }
@@ -68,7 +71,11 @@ final class EmployeeApiTest extends TestCase
 
     public function test_list_is_empty_when_there_are_no_employees(): void
     {
-        $this->getJson('/api/employees')->assertOk()->assertExactJson(['data' => []]);
+        $this->getJson('/api/employees')->assertOk()->assertExactJson([
+            'status' => true,
+            'message' => 'Employees retrieved successfully.',
+            'data' => [],
+        ]);
     }
 
     public function test_show_returns_one_employee(): void
@@ -83,29 +90,62 @@ final class EmployeeApiTest extends TestCase
 
         $this->getJson("/api/employees/{$employee->id}")
             ->assertOk()
-            ->assertExactJson(['data' => [
-                'id' => $employee->id,
-                'employee_code' => 'EMP-0001',
-                'name' => 'Asha Rao',
-                'email' => 'asha.rao@example.com',
-                'designation' => 'Engineering Manager',
-                'department' => 'Engineering',
-                'joining_date' => '2019-12-09',
-                'is_active' => true,
-                'years_of_service' => 7,
-                'is_highlighted' => true,
-            ]]);
+            ->assertExactJson([
+                'status' => true,
+                'message' => 'Employee retrieved successfully.',
+                'data' => [
+                    'id' => $employee->id,
+                    'employee_code' => 'EMP-0001',
+                    'name' => 'Asha Rao',
+                    'email' => 'asha.rao@example.com',
+                    'designation' => 'Engineering Manager',
+                    'department' => 'Engineering',
+                    'joining_date' => '2019-12-09',
+                    'is_active' => true,
+                    'years_of_service' => 7,
+                    'is_highlighted' => true,
+                ],
+            ]);
     }
 
     public function test_show_returns_404_for_an_unknown_id(): void
     {
         $this->getJson('/api/employees/999')
             ->assertNotFound()
-            ->assertExactJson(['message' => 'Employee not found.']);
+            ->assertExactJson(['status' => false, 'message' => 'Employee not found.', 'data' => null]);
     }
 
     public function test_show_returns_404_for_a_non_numeric_id(): void
     {
-        $this->getJson('/api/employees/abc')->assertNotFound();
+        $this->getJson('/api/employees/abc')->assertNotFound()->assertJson(['status' => false, 'data' => null]);
+    }
+
+    public function test_unknown_routes_and_wrong_methods_use_the_error_envelope(): void
+    {
+        $this->getJson('/api/nope')
+            ->assertNotFound()
+            ->assertExactJsonStructure(['status', 'message', 'data'])
+            ->assertJson(['status' => false, 'data' => null]);
+
+        $this->postJson('/api/employees')
+            ->assertMethodNotAllowed()
+            ->assertJson(['status' => false, 'data' => null])
+            ->assertHeader('Allow');
+    }
+
+    public function test_unexpected_errors_hide_their_details_outside_debug(): void
+    {
+        config(['app.debug' => false]);
+        $this->mock(EmployeeServiceInterface::class)
+            ->shouldReceive('getAll')
+            ->andThrow(new RuntimeException('SQLSTATE secret details'));
+
+        $this->getJson('/api/employees')
+            ->assertInternalServerError()
+            ->assertExactJson([
+                'status' => false,
+                'message' => 'Something went wrong on our side. Please try again.',
+                'data' => null,
+            ]);
     }
 }

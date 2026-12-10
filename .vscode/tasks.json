@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Points localhost:8000 on every connected Android phone or emulator at this computer, over USB,
+      // so the app reaches the API on any Wi-Fi. Never fails: with no Android device (or no adb) it does nothing.
+      "label": "adb reverse API port",
+      "type": "shell",
+      "command": "ADB=\"$(command -v adb || echo \"$HOME/Library/Android/sdk/platform-tools/adb\")\"; [ -x \"$ADB\" ] && for d in $(\"$ADB\" devices | awk 'NR>1 && $2==\"device\" {print $1}'); do \"$ADB\" -s \"$d\" reverse tcp:8000 tcp:8000; done; true",
+      "presentation": { "reveal": "silent", "close": true },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -12,7 +12,7 @@ void main() {
       response: Response(
         requestOptions: request,
         statusCode: 404,
-        data: {'message': 'Employee not found.'},
+        data: {'status': false, 'message': 'Employee not found.', 'data': null},
       ),
     );
 

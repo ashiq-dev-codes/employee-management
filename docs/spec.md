@@ -54,10 +54,12 @@ Seed data: about 20 employees that cover **every row of the table in section 2**
 
 Base path: `/api`. JSON only. No auth (out of scope for the exercise, noted in the README).
 
-Laravel's standard JSON shapes, no custom envelope:
+Every response uses one envelope, so the app reads a single shape:
 
-- Success: `{"data": ...}`
-- Error: `{"message": "..."}` with the matching HTTP status
+- Success: `{"status": true, "message": "Employees retrieved successfully.", "data": ...}`
+- Error: `{"status": false, "message": "Employee not found.", "data": null}` with the matching HTTP status. A validation error (`422`) adds `"errors": {"field": ["..."]}`.
+
+The HTTP status code stays the source of truth; `status` repeats it as a flag for clients that prefer one. The envelope is built in exactly two places: `App\Http\Responses\ApiResponse` for success, and one exception renderer in `bootstrap/app.php` for **every** error, Laravel's own included (unknown route `404`, `405`, `422`, `500`). No controller formats JSON or catches exceptions.
 
 ### `GET /api/employees`
 
@@ -65,6 +67,8 @@ Returns all employees, sorted by `name` ascending.
 
 ```json
 {
+  "status": true,
+  "message": "Employees retrieved successfully.",
   "data": [
     {
       "id": 1,
@@ -87,27 +91,31 @@ Returns all employees, sorted by `name` ascending.
 
 ### `GET /api/employees/{id}` *(nice to have)*
 
-`{"data": {...}}` with one employee. Unknown id → `404 {"message": "Employee not found."}`; a non-numeric id or unknown route → `404`.
+The envelope with one employee in `data` (message "Employee retrieved successfully."). Unknown id → `404 {"status": false, "message": "Employee not found.", "data": null}`; a non-numeric id or unknown route → `404` in the same envelope.
 
-Errors never leak a stack trace when `APP_DEBUG=false`.
+Errors never leak a stack trace or internal class names. An unexpected error is `500` with "Something went wrong on our side. Please try again." when `APP_DEBUG=false`.
 
 ## 5. Flutter app
 
-One screen: **Employees**. Material 3, light and dark mode.
+One screen, **Employees**, plus an employee details sheet. Material 3, light and dark mode, the look of a production HR tool: calm surfaces, one accent colour, the green kept for the highlight.
 
 **Content**
 
-- **Summary header:** three counts: Total, Active, and "Long service" (highlighted). Counted from the API fields, not recomputed.
-- **Legend:** green swatch + badge = "Active, more than 5 years".
-- **Filter chips:** All · Long service · Active · Inactive. **Search** by name, designation or department. Both are client-side on the loaded list.
-- **Employee card:** avatar with initials, name, designation · department, joining date, years of service, Active / Inactive chip.
-- **Highlighted card:** green tint, green accent border **and** a "5+ yrs" badge with an icon, so the meaning isn't carried by colour alone.
+- **App bar:** "Employees" title that collapses on scroll, a **Refresh** button (pull to refresh is not obvious on desktop and web) and a **Sort** menu: Name A–Z · Longest service · Newest first.
+- **Overview:** three stat cards: Total, Active (with "% of team") and Long service (with "% of active"). Counted from the API fields, not recomputed.
+- **Toolbar, pinned while scrolling:** **search** by name, designation or department, and **filter chips** with counts: All · Long service · Active · Inactive. Search, filter and sort are client-side on the loaded list.
+- **Results line:** "Showing 8 of 20" and the legend: "5+ yrs" badge = active with more than 5 years of service.
+- **The list:**
+  - *Wide screens (≥ 1024 px):* a table: Employee (avatar, name, email) · Role (designation, department) · Joined · Service · Status. Rows react to hover.
+  - *Phones and tablets:* compact rows: avatar, name, designation · department, joined date and years of service, status chip; two columns from 768 px.
+- **Highlighted employee:** green tint, a green accent bar on the leading edge **and** a "5+ yrs" badge with an icon, so the meaning isn't carried by colour alone.
+- **Details:** tapping an employee opens a bottom sheet on phones, a dialog on wide screens: avatar, name, designation, status, badge, then employee ID, email (with **Copy**), department, joining date and service. A highlighted employee gets a short line explaining why. Built from the loaded list, no extra request.
 
-**States:** skeleton cards while loading; error view with the message and **Retry**; empty view ("No employees yet", or "No matches" when a filter or search hides everything, with a "Clear filters" button); pull to refresh.
+**States:** a skeleton of the real layout while loading; error view with the message and **Retry**; empty view ("No employees yet", or "No matches" when a filter or search hides everything, with a "Clear filters" button); pull to refresh, and a snackbar if a refresh fails while the list stays on screen.
 
-**Responsive:** one column on phones, two on tablets, three on wide screens; content capped at a readable max width and centred. Survives 200% text scale.
+**Responsive:** content capped at a readable max width and centred; works from a small phone to a wide desktop window, portrait and landscape. Survives 200% text scale.
 
-**Motion:** staggered fade-and-slide entrance for cards, animated transitions between states and when filters change, 150–350 ms. Turned off when the OS asks to reduce motion.
+**Motion:** staggered fade-and-slide entrance for rows, counts that count up, animated transitions between states, hover and press feedback, 150–350 ms. Turned off when the OS asks to reduce motion.
 
 **Config:** API base URL from `--dart-define=API_BASE_URL=...`; without it, `http://127.0.0.1:8000/api`, or `http://10.0.2.2:8000/api` on Android (the emulator's address for the host computer).
 
@@ -119,20 +127,20 @@ lib/
 └── feature/employee/
     ├── domain/        # EmployeeDataSource, EmployeeRepo (abstract classes)
     ├── data/          # EmployeeDataSourceImpl (Dio `api`), EmployeeRepoImpl
-    └── presentation/  # EmployeeListCubit (load, refresh), EmployeeFilterCubit (chip, search), page, widget/
+    └── presentation/  # EmployeeListCubit (load, refresh), EmployeeFilterCubit (chip, search, sort), page, widget/
 ```
 
 ## 6. Backend structure
 
-API-only Laravel with **self-contained modules**: everything the feature owns lives in `app/Modules/Employee/`, including its migration, factory, seeder and exception. Same layering as the epic_api backend (controllers → services → repositories, interfaces in `Contracts/`), without global helpers or code scattered across `app/`. Full folder tree and rules in [backend/AGENTS.md](../backend/AGENTS.md).
+API-only Laravel with **self-contained modules**: everything the feature owns lives in `app/Modules/Employee/`, including its migration, factory, seeder and exception. Same layering as the epic_api backend (controllers → services → repositories, interfaces in `Contracts/`), without global helpers or code scattered across `app/`. The one piece shared by every module, the response envelope, is a single class in `app/Http/Responses/`. Full folder tree and rules in [backend/AGENTS.md](../backend/AGENTS.md).
 
 | Folder | Classes |
 | --- | --- |
-| `Controllers/` | `EmployeeController` (`index`, `show`): one line each, returns a Resource |
+| `Controllers/` | `EmployeeController` (`index`, `show`): one line each, returns `ApiResponse::success(...)` with a Resource |
 | `Services/` | `EmployeeService` (builds DTOs for today), `EmployeeTenurePolicy` (the section 2 rule), both behind interfaces in `Services/Contracts/` |
 | `Repositories/` | `EmployeeRepository` (queries) behind `Repositories/Contracts/EmployeeRepositoryInterface` |
 | `Models/`, `DTO/` | `Employee` (Eloquent), `EmployeeDTO` (model + years + highlight) |
-| `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeNotFoundException` (renders the 404) |
+| `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeNotFoundException` (a 404 the shared renderer formats) |
 | `Database/` | migration, `EmployeeFactory`, `EmployeeSeeder` |
 | `Routes/`, `Providers/` | `api.php`, `EmployeeServiceProvider` (bindings + loads routes and migrations) |
 
@@ -141,14 +149,15 @@ API-only Laravel with **self-contained modules**: everything the feature owns li
 Backend (PHPUnit):
 
 - [x] Unit: every row of the section 2 table against `EmployeeTenurePolicy`, with fixed dates (incl. 29 Feb both ways).
-- [x] Feature: `GET /api/employees` returns 200, all employees, sorted by name, exact JSON keys of section 4 (time frozen).
-- [x] Feature: `GET /api/employees/{id}` returns `404 {"message"}` for an unknown id.
+- [x] Feature: `GET /api/employees` returns 200 in the envelope, all employees, sorted by name, exact JSON keys of section 4 (time frozen).
+- [x] Feature: `GET /api/employees/{id}` returns the envelope with `status: false` and a `404` for an unknown id; unknown routes and wrong methods use the same envelope.
 
 Flutter:
 
 - [x] `EmployeeModel.fromJson` reads the API shape; loose types convert, missing values never crash or turn a card green.
-- [x] Cubits (fake repo): loading → success, loading → failure, Retry, refresh keeps the list on failure; filter and search.
-- [x] Widget: a highlighted card shows the badge and green border; a non-highlighted one doesn't; error → Retry → list; filter, no matches, clear filters, empty list.
+- [x] Cubits (fake repo): loading → success, loading → failure, Retry, refresh keeps the list on failure; filter, search and sort.
+- [x] The envelope: `data` is read from a success body; a body without a list under `data` is an error, never an empty list; the server's `message` is what an error shows.
+- [x] Widget: a highlighted employee shows the badge and green accent; a non-highlighted one doesn't; error → Retry → list; filter, no matches, clear filters, empty list; tapping an employee opens the details.
 
 ## 8. Out of scope
 

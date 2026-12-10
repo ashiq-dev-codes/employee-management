@@ -31,7 +31,9 @@ frontend/lib/
 │   │   ├── config.dart           # AppConfig: API_BASE_URL, DEVTOOLS; the only String.fromEnvironment
 │   │   └── dio.dart              # `api`: the one Dio client (base URL, timeouts, Accept: JSON, logger)
 │   ├── model/employee/employee_model.dart   # EmployeeModel with CorextraJsonModel
-│   └── enum/employee/employee_filter.dart   # All · Long service · Active · Inactive
+│   └── enum/employee/
+│       ├── employee_filter.dart             # All · Long service · Active · Inactive
+│       └── employee_sort.dart               # Name A–Z · Longest service · Newest first
 ├── feature/employee/
 │   ├── employee_injection.dart                      # initEmployeeInjection(sl)
 │   ├── domain/
@@ -42,24 +44,32 @@ frontend/lib/
 │   │   └── repo_impl/employee_repo_impl.dart
 │   └── presentation/
 │       ├── cubit/employee_list/    # EmployeeListCubit + state (Initial/Loading/Success/Failure)
-│       ├── cubit/employee_filter/  # EmployeeFilterCubit + state (chip + search text)
-│       ├── page/employee_list_page.dart
-│       └── widget/employee_list_page/   # widgets used only by that page (card, header, filters, skeleton…)
+│       ├── cubit/employee_filter/  # EmployeeFilterCubit + state (chip, search text, sort)
+│       ├── extension/employee_display_extension.dart   # how fields read on screen ("Joined 9 Aug 2019", "7 years")
+│       ├── page/employee_list_page.dart                # Scaffold: EmployeeAppBar + state switch
+│       └── widget/employee_list_page/   # widgets used only by that page:
+│           ├── employee_app_bar.dart, sort_menu.dart, refresh_button.dart, refresh_employees.dart
+│           ├── summary_header.dart, filter_bar.dart, results_bar.dart
+│           ├── employee_surface.dart    # tappable rounded surface; tint, border and bar when highlighted
+│           ├── employee_tile.dart       # phones and tablets
+│           ├── employee_table_{columns,header,row}.dart   # wide screens
+│           ├── employee_details.dart    # showEmployeeDetails(): bottom sheet or dialog
+│           └── employee_avatar, highlight_badge, status_chip, employee_list_content, employee_list_skeleton
 └── shared/
     ├── constant/constants.dart   # spacing (kHeight8…), radii, max width, durations
     ├── text_styles/              # AppText (regular, medium, semiBold, bold) + AppFontSize
     ├── theme/                    # AppColors, AppTheme (light/dark, Material 3), HighlightColors (the green)
     ├── utils/
     │   ├── exception/error_handler.dart        # ErrorHandler.getErrorMessage(error)
-    │   ├── extension/                          # response_extensions (extractListData), motion_extension
-    │   └── responsive/content_layout.dart      # gutters + 1/2/3 columns for a width
+    │   ├── extension/                          # response_extensions (extractListData from the envelope), motion_extension
+    │   └── responsive/content_layout.dart      # gutters + 1/2 tile columns for a width
     └── widgets/                  # animation/, loading/ (skeleton), responsive/ (AdaptiveRow), ui_states/ (empty, error)
 ```
 
 ## Layer rules
 
 - **Models** (`core/model/<domain>/`) use `CorextraJsonModel`: one typed getter per field (`String? get name => read('name');`); corextra converts the type and returns null for a missing or bad value instead of crashing. Never cast. A constructor that fills `json` exists only for building models in code (tests). Equality is corextra's default (the whole JSON), so a refresh with changed data always redraws.
-- **Data source impl:** the endpoint path is a constant at the top; parse the response in the method with `response.extractListData()`. It throws `FormatException` for a wrong shape, so a broken response shows an error, never a silently empty list.
+- **Data source impl:** the endpoint path is a constant at the top; parse the response in the method with `response.extractListData()`, which reads `data` from the API's `{"status", "message", "data"}` envelope. It throws `FormatException` for any other shape, so a broken response shows an error, never a silently empty list. Error responses carry `message`, which `ErrorHandler` shows as is.
 - **Repo / data source methods** keep the zero_40 shape `try { ... } catch (e) { rethrow; }`: errors travel up to the cubit.
 - **Cubits** catch errors and emit `Failure(error: e)`; the UI shows `ErrorHandler.getErrorMessage(error)`. States are a `sealed` class with `CorextraDataClass` for value equality. One cubit per piece of state: the list request and the filter are separate cubits.
 - **DI lifetimes:** data source and repo are `registerLazySingleton` against their abstract types; page cubits are `registerFactory` and provided by the page with `BlocProvider(create: ...)`, so their state goes when the page closes.
@@ -68,16 +78,19 @@ frontend/lib/
 
 ## UI rules (user-friendly, responsive, attractive, animated)
 
-- **States:** a skeleton of the real layout while loading (not a lone spinner), then the list, an empty view, or an error view with **Retry**. Pull to refresh keeps the current list on screen and shows a snackbar if it fails. Switch between states with corextra's `FadeSlideTransition`.
-- **Responsive:** one column on phones, two on tablets, three on wide screens (corextra breakpoints 768 / 1024), content capped at 1200 and centred. Use the width you get (`LayoutBuilder`), never device or platform checks. The grid is built lazily, a row at a time.
-- **Highlight:** green tint, green border **and** a "5+ yrs" badge with an icon, so colour is never the only signal. The green comes from `HighlightColors` (a theme extension), so it is right in light and dark mode, with 4.5:1 text contrast.
-- **Motion:** cards fade and rise in, staggered; counts count up; cards animate their colour. Durations 150–350 ms from `constants.dart`. `context.motion(...)` returns zero when the OS asks to reduce motion.
-- **Accessibility:** tap targets at least 48 dp, one `Semantics` label per card ("Asha Rao. Engineering Manager, Engineering. Joined 9 Aug 2019. 7 years of service. Active. Long-service highlight."), text that wraps instead of clipping at large text sizes.
+- **Page shape:** the app bar (title, sort, refresh) stays through every state; below it a skeleton of the real layout while loading (not a lone spinner), then the content, an empty view, or an error view with **Retry**. Switch between states with corextra's `FadeSlideTransition`.
+- **Content:** stat cards, a search-and-filter toolbar pinned with `PinnedHeaderSliver`, a results line with the legend, then the employees. Tapping one opens `showEmployeeDetails()` from the loaded data (no extra request).
+- **Refresh:** pull to refresh and the app bar button both call `refreshEmployees()`: the list stays on screen and a snackbar explains a failure.
+- **Responsive:** a table from 1024 px, two tile columns from 768 px, one below (corextra breakpoints), content capped at 1200 and centred, app bar aligned to the same gutters. Use the width you get (`LayoutBuilder`), never device or platform checks. Lists are built lazily. Narrow stat cards switch to a compact form; chips scroll sideways edge to edge on phones.
+- **Highlight:** green tint, green border, a green bar on the leading edge **and** a "5+ yrs" badge with an icon, so colour is never the only signal. The green comes from `HighlightColors` (a theme extension), so it is right in light and dark mode, with 4.5:1 text contrast.
+- **Motion:** rows fade and rise in, staggered; counts count up; surfaces animate their colour; ink ripple and hover on every tappable row. Durations 150–350 ms from `constants.dart`. `context.motion(...)` returns zero when the OS asks to reduce motion.
+- **Accessibility:** tap targets at least 48 dp, one `Semantics` label per employee from `semanticsLabel` ("Asha Rao. Engineering Manager · Engineering. Joined 9 Aug 2019. 7 years of service. Active. Long-service highlight."), a live region for the results count, text that wraps instead of clipping at large text sizes. Never put a `LayoutBuilder` inside `AdaptiveRow` (its `IntrinsicHeight` can't measure one): measure in the parent.
 - **Look:** colours from `Theme.of(context).colorScheme` or `HighlightColors`, text from `AppText` (leave the colour out to inherit the theme's), icons from `LucideIcons`. No hard-coded colours or Material `Icons.*` in features.
 
 ## Configuration
 
 - `AppConfig.apiBaseUrl` reads `--dart-define=API_BASE_URL=...`. Default: `http://127.0.0.1:8000/api`, or `http://10.0.2.2:8000/api` on Android (the emulator's address for the host computer). A trailing `/` is added so paths like `employees` land after `api/`.
+- A real Android phone can't use `10.0.2.2`: run `adb reverse tcp:8000 tcp:8000` and pass `API_BASE_URL=http://127.0.0.1:8000/api`. The VS Code configurations (`.vscode/launch.json`) do both for every frontend run.
 - `--dart-define=DEVTOOLS=true` shows corextra's network inspector in debug builds.
 - Local `http://` is allowed for development: Android debug `usesCleartextTraffic`, iOS `NSAllowsLocalNetworking`, macOS `com.apple.security.network.client`.
 - Chrome: the backend allows any origin for `api/*` (Laravel's default CORS config).
@@ -92,9 +105,9 @@ frontend/lib/
 ## Tests
 
 - `test/` mirrors `lib/`.
-- **Model:** `EmployeeModel.fromJson` reads the spec §4 shape; bad values read as null/defaults.
-- **Cubits** (`bloc_test`, fake `EmployeeRepo`): loading → success, loading → failure, refresh keeps the list on failure; filter and search.
-- **Widgets:** a highlighted card shows the badge and green border; a normal one doesn't; the error view's Retry reloads.
+- **Model:** `EmployeeModel.fromJson` reads the spec §4 shape; bad values read as null/defaults. **Envelope:** `extractListData` reads `data`; any other shape throws.
+- **Cubits** (`bloc_test`, fake `EmployeeRepo`): loading → success, loading → failure, refresh keeps the list on failure; filter, search and sort.
+- **Widgets:** the tile and the table row each show the badge and green border only when highlighted, and open the details on tap; the page covers loading, error → Retry, filters, sort, details, Refresh, no matches and empty.
 - `flutter analyze` clean and `flutter test` green before a phase is ticked.
 
 ## Anti-patterns (rejected)

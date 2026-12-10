@@ -71,7 +71,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Unit tests: every row of spec §2 against `EmployeeTenurePolicy`, with fixed dates (17 cases incl. 29 Feb both ways)
 - [x] 🤖 Feature tests: list (200, sorted, exact keys, highlight per case, empty list), show (exact JSON, 404s), time frozen with `travelTo()`
 - [x] 🤖 Proved the tests guard the rule: changing `<` to `<=` fails 4 tests, dropping `is_active` fails 2
-- [ ] ✍️ `php artisan test` is green on your machine (23 tests, 76 assertions)
+- [ ] ✍️ `php artisan test` is green on your machine (25 tests after Phase 5b)
 
 **Explain it back:**
 
@@ -108,7 +108,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Cubit tests with a fake repo: list (loading → success/failure, Retry, refresh keeps the list) and filter (chips, search, clear)
 - [x] 🤖 Widget tests: highlighted vs normal card; page loading → list, error → Retry → list, filter, no matches → clear, empty
 - [x] 🤖 Proved the tests guard the app: defaulting `is_highlighted` to true, dropping the list on a failed refresh, and recomputing the highlight in the card each fail their test
-- [ ] ✍️ `flutter analyze` clean, `flutter test` green on your machine (34 tests)
+- [ ] ✍️ `flutter analyze` clean, `flutter test` green on your machine (44 tests after Phase 5b)
 
 **Explain it back:**
 
@@ -126,6 +126,28 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Followed the README from a clean copy of the repo's files: `composer setup` seeds 20 (8 highlighted), 23 + 34 tests pass
 - [ ] ✍️ Read the "How I used AI" section and make it your own words: it is what you'll be asked about
 - [ ] ✍️ After pushing, do a real `git clone` into a temp folder and run it once more
+
+## Phase 5b — Review feedback: envelope, production UI, real-device run
+
+- [x] 🤖 Spec first: §4 envelope `{"status", "message", "data"}` for every response; §5 production layout (app bar, pinned toolbar, table / tiles, sort, details sheet)
+- [x] 🤖 Backend: `App\Http\Responses\ApiResponse` + one exception renderer in `bootstrap/app.php`; `EmployeeNotFoundException` is now a `NotFoundHttpException`; 500s hide details
+- [x] 🤖 Backend tests: envelope on success, 404, unknown route, 405 (with `Allow`), hidden 500 → 25 tests
+- [x] 🤖 Flutter: `extractListData` reads the envelope strictly; `EmployeeSort` + sort in the filter cubit ("Clear filters" keeps the sort)
+- [x] 🤖 Flutter UI: app bar with sort and Refresh, compact stat cards on phones, pinned search + chips, results line + legend, table from 1024 px, tiles below, details bottom sheet / dialog with copy email
+- [x] 🤖 Flutter tests: envelope, sort, tile and table row, details, Refresh → 44 tests; proved the row test catches "green for every active employee"
+- [x] 🤖 VS Code: every frontend config runs `adb reverse` and uses `127.0.0.1`, so one config works on Chrome, macOS, iOS simulator, emulator and a real phone; plus a first-time setup config
+- [x] 🤖 README, AGENTS files and screenshots (incl. details views) updated
+- [ ] ✍️ Run **full stack (backend + frontend)** on the tablet and check the list loads
+- [ ] ✍️ Run **backend (reset demo data)** before the demo, so the seeded edge cases match the day
+
+**Explain it back**
+
+- Where is the envelope built for a success, and where for an error? Why is there no try/catch in the controller?
+- What does `ApiResponse::fromThrowable()` return for an unknown route, a wrong method, and a database crash with `APP_DEBUG=false`?
+- Why does `extractListData` throw instead of returning an empty list when `data` is missing?
+- Why did `10.0.2.2` time out on the tablet, and what does `adb reverse tcp:8000 tcp:8000` change?
+- Why does the details sheet not call `GET /api/employees/{id}`?
+- Why is the "compact" decision for stat cards made in `SummaryHeader` and not inside each card?
 
 ## Phase 6 — Submit
 

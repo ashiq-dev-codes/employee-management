@@ -93,10 +93,66 @@ void main() {
     await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Inactive  1'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Inactive'));
     await tester.pumpAndSettle();
 
     expect(find.text('Meera Iyer'), findsOneWidget);
+    expect(find.text('Asha Rao'), findsNothing);
+    expect(
+      find.textContaining('Showing 1 of 3', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the sort menu reorders the list', (tester) async {
+    await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
+    await tester.pumpAndSettle();
+
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+    expect(top('Asha Rao'), lessThan(top('Rahul Menon')));
+
+    await tester.tap(find.byTooltip('Sort: Name A–Z'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Newest first'));
+    await tester.pumpAndSettle();
+
+    expect(top('Rahul Menon'), lessThan(top('Asha Rao')));
+    expect(top('Asha Rao'), lessThan(top('Meera Iyer')));
+  });
+
+  testWidgets('tapping an employee opens their details', (tester) async {
+    await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Asha Rao'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Employee ID'), findsOneWidget);
+    expect(find.text('EMP-0001'), findsOneWidget);
+    expect(
+      find.textContaining('so this employee is highlighted'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('the Refresh button reloads the list', (tester) async {
+    final repo = FakeEmployeeRepo([
+      sampleEmployees,
+      [employee(id: 4, name: 'Nadia Khan')],
+    ]);
+    await pumpPage(tester, repo);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+
+    expect(repo.calls, 2);
+    expect(find.text('Nadia Khan'), findsOneWidget);
     expect(find.text('Asha Rao'), findsNothing);
   });
 

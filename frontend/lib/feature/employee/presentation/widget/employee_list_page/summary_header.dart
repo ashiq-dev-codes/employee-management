@@ -4,64 +4,85 @@ import 'package:employee_management/shared/text_styles/app_text.dart';
 import 'package:employee_management/shared/text_styles/sizes/app_font_size.dart';
 import 'package:employee_management/shared/theme/highlight_colors.dart';
 import 'package:employee_management/shared/utils/extension/motion_extension.dart';
+import 'package:employee_management/shared/widgets/responsive/adaptive_row.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Three counts at the top: total, active and long service. Counted from the API fields.
+/// Three stat cards: total, active and long service. Counted from the API fields.
 class SummaryHeader extends StatelessWidget {
   const SummaryHeader({super.key, required this.state});
 
   final EmployeeListSuccess state;
 
+  // Below this card width (three cards on a phone) the icon box goes and the number shrinks.
+  static const double _compactCardWidth = 180;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final total = state.employees.length;
+    final active = state.activeCount;
+    final longService = state.highlightedCount;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: [
-        Expanded(
-          child: _StatTile(
-            icon: LucideIcons.users,
-            value: state.employees.length,
-            label: 'Total',
-            color: colors.primary,
-          ),
-        ),
-        Expanded(
-          child: _StatTile(
-            icon: LucideIcons.userCheck,
-            value: state.activeCount,
-            label: 'Active',
-            color: colors.tertiary,
-          ),
-        ),
-        Expanded(
-          child: _StatTile(
-            icon: LucideIcons.award,
-            value: state.highlightedCount,
-            label: 'Long service',
-            color: HighlightColors.of(context).accent,
-          ),
-        ),
-      ],
+    // Measured here: the equal-height row (IntrinsicHeight) can't hold a LayoutBuilder.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            (constraints.maxWidth - 2 * kGap) / 3 < _compactCardWidth;
+
+        return AdaptiveRow(
+          columns: 3,
+          children: [
+            _StatCard(
+              icon: LucideIcons.users,
+              label: 'Total',
+              value: total,
+              caption: '${total - active} inactive',
+              color: colors.primary,
+              compact: compact,
+            ),
+            _StatCard(
+              icon: LucideIcons.userCheck,
+              label: 'Active',
+              value: active,
+              caption: '${_percent(active, total)} of team',
+              color: colors.tertiary,
+              compact: compact,
+            ),
+            _StatCard(
+              icon: LucideIcons.award,
+              label: 'Long service',
+              value: longService,
+              caption: '${_percent(longService, active)} of active',
+              color: HighlightColors.of(context).accent,
+              compact: compact,
+            ),
+          ],
+        );
+      },
     );
   }
+
+  static String _percent(int part, int whole) =>
+      whole == 0 ? '0%' : '${(part * 100 / whole).round()}%';
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
+class _StatCard extends StatelessWidget {
+  const _StatCard({
     required this.icon,
-    required this.value,
     required this.label,
+    required this.value,
+    required this.caption,
     required this.color,
+    required this.compact,
   });
 
   final IconData icon;
-  final int value;
   final String label;
+  final int value;
+  final String caption;
   final Color color;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -69,10 +90,10 @@ class _StatTile extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: '$label: $value',
+      label: '$label: $value, $caption',
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(compact ? 12 : kGap),
           decoration: BoxDecoration(
             color: colors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(kRadiusLarge),
@@ -81,8 +102,18 @@ class _StatTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 20, color: color),
-              kHeight8,
+              if (compact)
+                Icon(icon, size: 18, color: color)
+              else
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: color),
+                ),
+              compact ? kHeight8 : kHeight12,
               // Counts up from 0 on first show and to the new value after a refresh.
               TweenAnimationBuilder<int>(
                 tween: IntTween(begin: 0, end: value),
@@ -90,13 +121,22 @@ class _StatTile extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 builder: (context, count, _) => Text(
                   '$count',
-                  style: AppText.bold.textStyle(size: AppFontSize.s24),
+                  style: AppText.bold.textStyle(
+                    size: compact ? AppFontSize.s24 : AppFontSize.s28,
+                  ),
                 ),
               ),
               Text(
                 label,
+                style: AppText.semiBold.textStyle(
+                  size: compact ? AppFontSize.s13 : AppFontSize.s14,
+                ),
+              ),
+              kHeight4,
+              Text(
+                caption,
                 style: AppText.regular.textStyle(
-                  size: AppFontSize.s13,
+                  size: AppFontSize.s12,
                   color: colors.onSurfaceVariant,
                 ),
               ),

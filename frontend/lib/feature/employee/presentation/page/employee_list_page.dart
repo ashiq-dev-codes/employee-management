@@ -1,6 +1,7 @@
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_app_bar.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_list_content.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_list_skeleton.dart';
 import 'package:employee_management/injection_container.dart';
@@ -34,7 +35,10 @@ class EmployeeListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: const EmployeeAppBar(),
+      // The app bar covers the top inset and the list pads the bottom one; keep the sides (notches in landscape).
       body: SafeArea(
+        top: false,
         bottom: false,
         child: BlocBuilder<EmployeeListCubit, EmployeeListState>(
           // Filter changes rebuild inside the content; only a new load state switches views.

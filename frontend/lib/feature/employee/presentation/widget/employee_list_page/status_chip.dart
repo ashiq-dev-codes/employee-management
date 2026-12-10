@@ -34,11 +34,14 @@ class StatusChip extends StatelessWidget {
             size: 14,
             color: foreground,
           ),
-          Text(
-            isActive ? 'Active' : 'Inactive',
-            style: AppText.semiBold.textStyle(
-              size: AppFontSize.s12,
-              color: foreground,
+          // Wraps instead of overflowing in a narrow table column or at large text sizes.
+          Flexible(
+            child: Text(
+              isActive ? 'Active' : 'Inactive',
+              style: AppText.semiBold.textStyle(
+                size: AppFontSize.s12,
+                color: foreground,
+              ),
             ),
           ),
         ],

@@ -1,0 +1,91 @@
+{
+  "version": "0.2.0",
+  // Every frontend config talks to http://127.0.0.1:8000/api. That is this computer on Chrome, macOS and the
+  // iOS simulator; on an Android phone or emulator the "adb reverse API port" task routes it here over USB.
+  "configurations": [
+    {
+      "name": "frontend",
+      "cwd": "frontend",
+      "request": "launch",
+      "type": "dart",
+      "preLaunchTask": "adb reverse API port",
+      "toolArgs": ["--dart-define=API_BASE_URL=http://127.0.0.1:8000/api"]
+    },
+    {
+      "name": "frontend (profile mode)",
+      "cwd": "frontend",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "profile",
+      "preLaunchTask": "adb reverse API port",
+      "toolArgs": ["--dart-define=API_BASE_URL=http://127.0.0.1:8000/api"]
+    },
+    {
+      "name": "frontend (release mode)",
+      "cwd": "frontend",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "release",
+      "preLaunchTask": "adb reverse API port",
+      "toolArgs": ["--dart-define=API_BASE_URL=http://127.0.0.1:8000/api"]
+    },
+    {
+      // corextra's floating DevTools: every API call with its request and response.
+      "name": "frontend (network inspector)",
+      "cwd": "frontend",
+      "request": "launch",
+      "type": "dart",
+      "preLaunchTask": "adb reverse API port",
+      "toolArgs": [
+        "--dart-define=API_BASE_URL=http://127.0.0.1:8000/api",
+        "--dart-define=DEVTOOLS=true"
+      ]
+    },
+    {
+      "name": "frontend tests",
+      "cwd": "frontend",
+      "request": "launch",
+      "type": "dart",
+      "program": "test/"
+    },
+    {
+      // node-terminal runs any command in a debug terminal (built into VS Code), so no PHP extension is needed.
+      "name": "backend",
+      "type": "node-terminal",
+      "request": "launch",
+      // 0.0.0.0 so phones on the same Wi-Fi can reach it too, not just this Mac.
+      "command": "php artisan serve --host=0.0.0.0 --port=8000",
+      "cwd": "${workspaceFolder}/backend"
+    },
+    {
+      // Run once after cloning: packages, .env, app key, the SQLite file, migrate + seed.
+      "name": "backend (first-time setup)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "composer setup",
+      "cwd": "${workspaceFolder}/backend"
+    },
+    {
+      // The seeder's dates are relative to today, so this also refreshes every edge case.
+      "name": "backend (reset demo data)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "php artisan migrate:fresh --seed",
+      "cwd": "${workspaceFolder}/backend"
+    },
+    {
+      "name": "backend tests",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "php artisan test",
+      "cwd": "${workspaceFolder}/backend"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "full stack (backend + frontend)",
+      "configurations": ["backend", "frontend"],
+      "stopAll": true
+    }
+  ]
+}
