@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Modules\Employee;
 
 use App\Modules\Employee\Models\Employee;
+use App\Modules\Employee\Providers\EmployeeServiceProvider;
 use App\Modules\Employee\Services\Contracts\EmployeeServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
@@ -131,6 +132,21 @@ final class EmployeeApiTest extends TestCase
             ->assertMethodNotAllowed()
             ->assertJson(['status' => false, 'data' => null])
             ->assertHeader('Allow');
+    }
+
+    public function test_too_many_requests_get_429_in_the_envelope_until_the_minute_passes(): void
+    {
+        for ($i = 0; $i < EmployeeServiceProvider::REQUESTS_PER_MINUTE; $i++) {
+            $this->getJson('/api/employees')->assertOk();
+        }
+
+        $this->getJson('/api/employees')
+            ->assertTooManyRequests()
+            ->assertExactJson(['status' => false, 'message' => 'Too Many Attempts.', 'data' => null])
+            ->assertHeader('Retry-After');
+
+        $this->travel(61)->seconds();
+        $this->getJson('/api/employees')->assertOk();
     }
 
     public function test_unexpected_errors_hide_their_details_outside_debug(): void

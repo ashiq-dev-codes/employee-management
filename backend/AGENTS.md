@@ -73,7 +73,7 @@ Add a module folder only when it's needed (`Requests/`, `Enums/`, `Events/`, `Jo
 - **Repositories:** implement their `Contracts/` interface. Queries only, no business rules. No cache layer: the table is tiny (add one behind the interface if it ever isn't).
 - **DTOs:** immutable (`final readonly`); the service returns them and the Resource reads them.
 - **Resources:** the only place that names JSON keys.
-- **Provider:** binds every interface (`$bindings`) and loads the module's routes and migrations.
+- **Provider:** binds every interface (`$bindings`), defines the module's rate limit (`RateLimiter::for('employees', …)`, `REQUESTS_PER_MINUTE` per IP) and loads its routes and migrations. Routes use it with `throttle:employees`.
 - **Modules don't reach into each other's repositories or models.** If one ever needs another, it goes through the other module's service interface.
 
 ## Responses and errors
@@ -81,7 +81,7 @@ Add a module folder only when it's needed (`Requests/`, `Enums/`, `Events/`, `Jo
 One envelope for everything (spec §4), built in two places only:
 
 - **Success:** `ApiResponse::success($resource, 'Employees retrieved successfully.')` → `{"status": true, "message": "…", "data": …}`. The Resource still names every key inside `data`.
-- **Error:** throw an exception; the renderer in `bootstrap/app.php` calls `ApiResponse::fromThrowable()` → `{"status": false, "message": "…", "data": null}` with the right status: `404` (unknown employee or route), `405`, `422` with `errors`, `401`, `500`. Headers such as `Allow` are kept.
+- **Error:** throw an exception; the renderer in `bootstrap/app.php` calls `ApiResponse::fromThrowable()` → `{"status": false, "message": "…", "data": null}` with the right status: `404` (unknown employee or route), `405`, `422` with `errors`, `401`, `429` (rate limit), `500`. Headers such as `Allow` and `Retry-After` are kept.
 - A feature's "not found" extends `NotFoundHttpException` with its own message; it needs no `render()`.
 - **Never leak internals:** a `500` says "Something went wrong on our side. Please try again." unless `APP_DEBUG=true`, and Laravel's "No query results for model [App\…]" is replaced by the plain status text.
 
@@ -102,7 +102,7 @@ One envelope for everything (spec §4), built in two places only:
 ## Tests
 
 - **Unit:** `EmployeeTenurePolicy` against every row of spec §2 (exactly 5 years, 5 years + 1 day, inactive, future date, 29 Feb both ways) with fixed dates. No database.
-- **Feature:** `RefreshDatabase` + frozen time (`$this->travelTo(...)`): list returns 200 in the envelope, all rows sorted by name, exact keys; show returns the 404 envelope for an unknown id; unknown routes, wrong methods and unexpected errors use the envelope too.
+- **Feature:** `RefreshDatabase` + frozen time (`$this->travelTo(...)`): list returns 200 in the envelope, all rows sorted by name, exact keys; show returns the 404 envelope for an unknown id; unknown routes, wrong methods and unexpected errors use the envelope too; request 61 in a minute gets the `429` envelope with `Retry-After`, and a minute later requests work again.
 - `php artisan test` green before a phase is ticked.
 
 ## Anti-patterns (rejected)

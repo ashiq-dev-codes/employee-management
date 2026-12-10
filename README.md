@@ -82,7 +82,7 @@ Every frontend configuration first runs `adb reverse` for any connected Android 
 ## Run the tests
 
 ```bash
-cd backend && php artisan test     # 25 tests: every row of the rule table, the envelope, 404 / 405 / 500
+cd backend && php artisan test     # 26 tests: every row of the rule table, the envelope, 404 / 405 / 429 / 500
 cd frontend && flutter analyze && flutter test   # 47 tests: envelope parsing, model, cubits, rows, page flows, 200% text
 ```
 
@@ -117,6 +117,7 @@ The HTTP status code stays the source of truth; a validation error (`422`) adds 
 | `GET` | `/api/employees` | `200`, `data`: every employee, sorted by name |
 | `GET` | `/api/employees/{id}` | `200`, `data`: one employee; `404` "Employee not found." |
 | any | unknown route or method | `404` / `405` in the same envelope |
+| `GET` | `/api/employees*`, request 61 in a minute | `429` "Too Many Attempts." with `Retry-After` (60 requests a minute per IP) |
 | `GET` | `/up` | `200` health check |
 
 One employee:
@@ -157,7 +158,7 @@ The assignment asked for an AI agent and a spec-driven process. This is how it w
 2. **Rules for the agent.** [AGENTS.md](AGENTS.md) (with one per app) fixes the architecture, priorities (correct and safe first, then simple, structured, user-friendly, responsive, animated), dependency policy and code style, so every step follows the same conventions.
 3. **Small steps, read and run.** The agent (Claude Code) built one phase at a time from the spec. I read each diff, ran it, and committed it myself.
 4. **Checked, not trusted.**
-   - Tests written from the spec's tables: 25 backend, 47 Flutter.
+   - Tests written from the spec's tables: 26 backend, 47 Flutter.
    - Deliberately breaking the code to prove the tests notice: changing `<` to `<=` in the rule fails 4 tests, ignoring `is_active` fails 2, defaulting a missing `is_highlighted` to green fails the model test, and highlighting every active employee in the row fails the row test.
    - Running the real app against the real API at phone, tablet and desktop sizes, in light and dark mode, and with the server stopped.
 
@@ -182,8 +183,22 @@ The assignment asked for an AI agent and a spec-driven process. This is how it w
 - **One `status` / `message` / `data` envelope** for every response, so clients read a single shape and can show the server's `message` directly. It is built in one place for success and one for errors (Laravel's own 404 / 405 / 500 included), not by helpers sprinkled through controllers.
 - **Filter, search and sort run in the app** on the loaded list. Right for 20 rows; with thousands they would move to the API with pagination.
 - **The details view reuses the loaded list** instead of calling `GET /api/employees/{id}`: the data is already on screen, so there is no extra request or loading state.
-- **No authentication**, as the assignment doesn't ask for it. CORS is open for local development.
+- **No authentication**, as the assignment doesn't ask for it. CORS is open for local development. Both must change before going live: see the checklist below.
+- **A rate limit of 60 requests a minute per IP.** Far above what the app uses (one request per load), low enough that a script calling in a loop is slowed down. Request 61 gets a `429` in the usual envelope, and every response carries `X-RateLimit-Remaining`.
 - **The app turns a broken response into an error**, never an empty list, and a missing `is_highlighted` reads as "not highlighted", never a false green.
+
+## Before production
+
+This project is set up to run on a laptop. Before putting it on a real server:
+
+- [ ] **Turn debug off:** in the server's `.env`, `APP_ENV=production` and `APP_DEBUG=false` (errors then show the generic message), and run `php artisan key:generate` there.
+- [ ] **Add login:** protect the API with Laravel Sanctum (`auth:sanctum` on the routes). The list includes names and emails, so no one should read it without signing in.
+- [ ] **Lock CORS to the app's domain:** run `php artisan config:publish cors` and set `allowed_origins` to the web app's real address instead of `*`.
+- [ ] **HTTPS only:** serve the API over `https://` and build the app with `API_BASE_URL=https://...`. Android release builds already refuse plain `http://`.
+- [ ] **Keep the rate limit counting real clients:** behind a load balancer or proxy, configure trusted proxies in `bootstrap/app.php` so `$request->ip()` is the visitor, not the proxy (otherwise everyone shares one limit). With more than one server, use a shared cache such as Redis so they share the count.
+- [ ] **A real database with backups:** MySQL or PostgreSQL instead of the SQLite file. Deploy with `php artisan migrate --force`, never `migrate:fresh --seed` (it deletes every row and loads the demo data).
+- [ ] **Install and cache for speed:** `composer install --no-dev --optimize-autoloader`, then `php artisan config:cache` and `php artisan route:cache`.
+- [ ] **Watch it:** send errors to a tracker (e.g. Sentry) and run `composer audit` and `flutter pub outdated` regularly.
 
 ## What I'd add next
 

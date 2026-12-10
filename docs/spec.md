@@ -93,6 +93,10 @@ Returns all employees, sorted by `name` ascending.
 
 The envelope with one employee in `data` (message "Employee retrieved successfully."). Unknown id → `404 {"status": false, "message": "Employee not found.", "data": null}`; a non-numeric id or unknown route → `404` in the same envelope.
 
+### Rate limit
+
+Each client (by IP address) may make **60 requests a minute** to `/api/employees*`. Request 61 inside the same minute gets `429 {"status": false, "message": "Too Many Attempts.", "data": null}` with a `Retry-After` header (seconds until the next allowed request); the count starts again a minute later. The limit is `EmployeeServiceProvider::REQUESTS_PER_MINUTE`, far above what the app needs (one request per load or refresh).
+
 Errors never leak a stack trace or internal class names. An unexpected error is `500` with "Something went wrong on our side. Please try again." when `APP_DEBUG=false`.
 
 ## 5. Flutter app
@@ -151,6 +155,7 @@ Backend (PHPUnit):
 - [x] Unit: every row of the section 2 table against `EmployeeTenurePolicy`, with fixed dates (incl. 29 Feb both ways).
 - [x] Feature: `GET /api/employees` returns 200 in the envelope, all employees, sorted by name, exact JSON keys of section 4 (time frozen).
 - [x] Feature: `GET /api/employees/{id}` returns the envelope with `status: false` and a `404` for an unknown id; unknown routes and wrong methods use the same envelope.
+- [x] Feature: request 61 in a minute from one client gets `429` in the envelope with `Retry-After`; a minute later requests are allowed again.
 
 Flutter:
 

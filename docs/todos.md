@@ -155,12 +155,17 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Builds for all four targets: Chrome, macOS, iOS simulator, Android APK
 - [x] 🤖 New widget test: 200% text at phone, tablet and desktop widths, list and details. It found a real bug: the app bar title overflowed by 65 px on a phone; fixed with `Flexible` (the test fails without it) → 47 tests
 - [x] 🤖 App checked against the spec, section by section: one mismatch, the app bar was specced to collapse on scroll but is fixed; the spec now describes the fixed bar
-- [ ] ✍️ Commit the iOS/macOS CocoaPods files Flutter generated on the first native build (`Podfile.lock`, `project.pbxproj`, `contents.xcworkspacedata`)
+- [x] ✍️ Commit the iOS/macOS CocoaPods files Flutter generated on the first native build (`Podfile.lock`, `project.pbxproj`, `contents.xcworkspacedata`)
+- [x] 🤖 Rate limit: 60 requests a minute per IP on `/api/employees*` (spec §4), `429` in the envelope with `Retry-After`; new feature test, which fails without the limit → 26 backend tests
+- [x] 🤖 README "Before production" checklist: debug off, login (Sanctum), CORS locked to the app's domain, HTTPS, trusted proxies + shared cache for the limit, real database, caching, monitoring
 
 **Explain it back**
 
 - Why did "Employees" overflow at 200% text, and why does wrapping it in `Flexible` fix it without hiding the title from screen readers?
 - How does the 200% test prove there's no overflow when it never checks for one by name?
+- What happens on request 61 in a minute, and what does the `Retry-After` header tell the client?
+- Why is the limit counted per IP, and why would it break behind a load balancer without trusted proxies?
+- Why is `APP_DEBUG=true` fine on your laptop but dangerous on a server?
 
 ## Phase 6 — Submit
 
