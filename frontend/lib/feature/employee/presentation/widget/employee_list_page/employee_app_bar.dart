@@ -47,11 +47,15 @@ class EmployeeAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           ),
-          Semantics(
-            header: true,
-            child: Text(
-              'Employees',
-              style: AppText.bold.textStyle(size: AppFontSize.s20),
+          // Flexible lets the app bar's default ellipsis shorten the title at
+          // very large text sizes instead of overflowing into the actions.
+          Flexible(
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Employees',
+                style: AppText.bold.textStyle(size: AppFontSize.s20),
+              ),
             ),
           ),
         ],

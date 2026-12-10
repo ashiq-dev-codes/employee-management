@@ -83,7 +83,7 @@ Every frontend configuration first runs `adb reverse` for any connected Android 
 
 ```bash
 cd backend && php artisan test     # 25 tests: every row of the rule table, the envelope, 404 / 405 / 500
-cd frontend && flutter analyze && flutter test   # 44 tests: envelope parsing, model, cubits, rows, page flows
+cd frontend && flutter analyze && flutter test   # 47 tests: envelope parsing, model, cubits, rows, page flows, 200% text
 ```
 
 ## Use MySQL instead of SQLite
@@ -157,7 +157,7 @@ The assignment asked for an AI agent and a spec-driven process. This is how it w
 2. **Rules for the agent.** [AGENTS.md](AGENTS.md) (with one per app) fixes the architecture, priorities (correct and safe first, then simple, structured, user-friendly, responsive, animated), dependency policy and code style, so every step follows the same conventions.
 3. **Small steps, read and run.** The agent (Claude Code) built one phase at a time from the spec. I read each diff, ran it, and committed it myself.
 4. **Checked, not trusted.**
-   - Tests written from the spec's tables: 25 backend, 44 Flutter.
+   - Tests written from the spec's tables: 25 backend, 47 Flutter.
    - Deliberately breaking the code to prove the tests notice: changing `<` to `<=` in the rule fails 4 tests, ignoring `is_active` fails 2, defaulting a missing `is_highlighted` to green fails the model test, and highlighting every active employee in the row fails the row test.
    - Running the real app against the real API at phone, tablet and desktop sizes, in light and dark mode, and with the server stopped.
 

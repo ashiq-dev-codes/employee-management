@@ -51,7 +51,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 `EmployeeService` + interface → `EmployeeDTO`; `EmployeeNotFoundException` renders the 404
 - [x] 🤖 `EmployeeResource`, `EmployeeController`, module `Routes/api.php`, `EmployeeServiceProvider`
 - [x] 🤖 CORS allows the Flutter web origin (Laravel's default: `api/*`, any origin)
-- [ ] ✍️ `php artisan migrate:fresh --seed`, then open `http://127.0.0.1:8000/api/employees` and check the highlighted ones by hand
+- [x] ✍️ `php artisan migrate:fresh --seed`, then open `http://127.0.0.1:8000/api/employees` and check the highlighted ones by hand *(10 Dec: all 20 match an independent calculation of the rule, incl. exactly 5 years, 5 years + 1 day, 29 Feb and a future date)*
 
 **Done when:** the JSON matches spec §4 and the edge cases are right (exactly 5 years → `false`).
 
@@ -71,7 +71,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Unit tests: every row of spec §2 against `EmployeeTenurePolicy`, with fixed dates (17 cases incl. 29 Feb both ways)
 - [x] 🤖 Feature tests: list (200, sorted, exact keys, highlight per case, empty list), show (exact JSON, 404s), time frozen with `travelTo()`
 - [x] 🤖 Proved the tests guard the rule: changing `<` to `<=` fails 4 tests, dropping `is_active` fails 2
-- [ ] ✍️ `php artisan test` is green on your machine (25 tests after Phase 5b)
+- [x] ✍️ `php artisan test` is green on your machine (25 tests after Phase 5b)
 
 **Explain it back:**
 
@@ -89,7 +89,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Responsive grid (1 / 2 / 3 columns, max width, lazy rows) and motion (staggered entrance, count-up, animated state switch, reduce-motion)
 - [x] 🤖 Platform network access for local `http://` (macOS entitlement, iOS local networking, Android debug cleartext)
 - [x] 🤖 Checked in Chrome against the local API: desktop dark, phone light, tablet; filter, search, clear filters, server down → error → Retry
-- [ ] ✍️ Run it yourself on the iOS simulator / macOS; try 200% text size
+- [x] ✍️ Run it yourself on the iOS simulator / macOS; try 200% text size *(10 Dec: runs on both against the live API; 200% text is now a widget test at three widths)*
 
 **Done when:** the list matches the API, highlighted rows are green with a badge, the error state works, and it looks right on a phone, a tablet and a wide window in light and dark mode.
 
@@ -108,7 +108,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Cubit tests with a fake repo: list (loading → success/failure, Retry, refresh keeps the list) and filter (chips, search, clear)
 - [x] 🤖 Widget tests: highlighted vs normal card; page loading → list, error → Retry → list, filter, no matches → clear, empty
 - [x] 🤖 Proved the tests guard the app: defaulting `is_highlighted` to true, dropping the list on a failed refresh, and recomputing the highlight in the card each fail their test
-- [ ] ✍️ `flutter analyze` clean, `flutter test` green on your machine (44 tests after Phase 5b)
+- [x] ✍️ `flutter analyze` clean, `flutter test` green on your machine (47 tests after Phase 5c)
 
 **Explain it back:**
 
@@ -137,7 +137,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Flutter tests: envelope, sort, tile and table row, details, Refresh → 44 tests; proved the row test catches "green for every active employee"
 - [x] 🤖 VS Code: every frontend config runs `adb reverse` and uses `127.0.0.1`, so one config works on Chrome, macOS, iOS simulator, emulator and a real phone; plus a first-time setup config
 - [x] 🤖 README, AGENTS files and screenshots (incl. details views) updated
-- [ ] ✍️ Run **full stack (backend + frontend)** on the tablet and check the list loads
+- [x] ✍️ Run against the live API on Chrome (desktop + phone layout), macOS and the iOS simulator (list, details, dark mode, sort); Android APK builds. The tablet was busy with another app, so Chrome took its place
 - [ ] ✍️ Run **backend (reset demo data)** before the demo, so the seeded edge cases match the day
 
 **Explain it back**
@@ -148,6 +148,19 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - Why did `10.0.2.2` time out on the tablet, and what does `adb reverse tcp:8000 tcp:8000` change?
 - Why does the details sheet not call `GET /api/employees/{id}`?
 - Why is the "compact" decision for stat cards made in `SummaryHeader` and not inside each card?
+
+## Phase 5c — Final checks before submitting
+
+- [x] 🤖 Every highlighted employee checked against an independent calculation of spec §2: 20 of 20 right
+- [x] 🤖 Builds for all four targets: Chrome, macOS, iOS simulator, Android APK
+- [x] 🤖 New widget test: 200% text at phone, tablet and desktop widths, list and details. It found a real bug: the app bar title overflowed by 65 px on a phone; fixed with `Flexible` (the test fails without it) → 47 tests
+- [x] 🤖 App checked against the spec, section by section: one mismatch, the app bar was specced to collapse on scroll but is fixed; the spec now describes the fixed bar
+- [ ] ✍️ Commit the iOS/macOS CocoaPods files Flutter generated on the first native build (`Podfile.lock`, `project.pbxproj`, `contents.xcworkspacedata`)
+
+**Explain it back**
+
+- Why did "Employees" overflow at 200% text, and why does wrapping it in `Flexible` fix it without hiding the title from screen readers?
+- How does the 200% test prove there's no overflow when it never checks for one by name?
 
 ## Phase 6 — Submit
 

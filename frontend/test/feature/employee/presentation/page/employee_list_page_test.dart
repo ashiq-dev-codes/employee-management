@@ -6,6 +6,7 @@ import 'package:employee_management/feature/employee/domain/repo/employee_repo.d
 import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
+import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,9 +23,13 @@ class _PendingRepo implements EmployeeRepo {
 }
 
 void main() {
-  Future<void> pumpPage(WidgetTester tester, EmployeeRepo repo) async {
-    // A wide window: three columns, and every sample card on screen.
-    tester.view.physicalSize = const Size(1280, 1600);
+  Future<void> pumpPage(
+    WidgetTester tester,
+    EmployeeRepo repo, {
+    // Wide and tall by default: the table, with every sample row on screen.
+    Size size = const Size(1280, 1600),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -176,6 +181,43 @@ void main() {
       );
     },
   );
+
+  for (final (name, size) in [
+    ('phone', Size(360, 780)),
+    ('tablet', Size(800, 1100)),
+    ('desktop', Size(1280, 900)),
+  ]) {
+    testWidgets('200% text fits on a $name, list and details', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]), size: size);
+      await tester.pumpAndSettle();
+      final asha = find.ancestor(
+        of: find.text('Asha Rao'),
+        matching: find.byType(EmployeeSurface),
+      );
+      // The list is lazy: on a phone Asha's row is built only once scrolled to.
+      await tester.scrollUntilVisible(
+        asha,
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      // Centred, so the pinned toolbar can't cover it.
+      await Scrollable.ensureVisible(tester.element(asha), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(asha);
+      await tester.pumpAndSettle();
+
+      // An overflow is reported as an exception, which would fail the test.
+      expect(find.text('Employee ID'), findsOneWidget);
+    });
+  }
 
   testWidgets('an empty company says so', (tester) async {
     await pumpPage(tester, FakeEmployeeRepo([<EmployeeModel>[]]));

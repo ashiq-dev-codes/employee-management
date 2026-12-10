@@ -101,7 +101,7 @@ One screen, **Employees**, plus an employee details sheet. Material 3, light and
 
 **Content**
 
-- **App bar:** "Employees" title that collapses on scroll, a **Refresh** button (pull to refresh is not obvious on desktop and web) and a **Sort** menu: Name A–Z · Longest service · Newest first.
+- **App bar:** fixed at the top in every state, so Sort and Refresh are always in reach: the "Employees" title, a **Refresh** button (pull to refresh is not obvious on desktop and web) and a **Sort** menu: Name A–Z · Longest service · Newest first.
 - **Overview:** three stat cards: Total, Active (with "% of team") and Long service (with "% of active"). Counted from the API fields, not recomputed.
 - **Toolbar, pinned while scrolling:** **search** by name, designation or department, and **filter chips** with counts: All · Long service · Active · Inactive. Search, filter and sort are client-side on the loaded list.
 - **Results line:** "Showing 8 of 20" and the legend: "5+ yrs" badge = active with more than 5 years of service.
@@ -158,6 +158,7 @@ Flutter:
 - [x] Cubits (fake repo): loading → success, loading → failure, Retry, refresh keeps the list on failure; filter, search and sort.
 - [x] The envelope: `data` is read from a success body; a body without a list under `data` is an error, never an empty list; the server's `message` is what an error shows.
 - [x] Widget: a highlighted employee shows the badge and green accent; a non-highlighted one doesn't; error → Retry → list; filter, no matches, clear filters, empty list; tapping an employee opens the details.
+- [x] Widget: at 200% text the list and the details fit, without overflow, on a phone, a tablet and a desktop width.
 
 ## 8. Out of scope
 

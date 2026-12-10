@@ -107,7 +107,7 @@ frontend/lib/
 - `test/` mirrors `lib/`.
 - **Model:** `EmployeeModel.fromJson` reads the spec §4 shape; bad values read as null/defaults. **Envelope:** `extractListData` reads `data`; any other shape throws.
 - **Cubits** (`bloc_test`, fake `EmployeeRepo`): loading → success, loading → failure, refresh keeps the list on failure; filter, search and sort.
-- **Widgets:** the tile and the table row each show the badge and green border only when highlighted, and open the details on tap; the page covers loading, error → Retry, filters, sort, details, Refresh, no matches and empty.
+- **Widgets:** the tile and the table row each show the badge and green border only when highlighted, and open the details on tap; the page covers loading, error → Retry, filters, sort, details, Refresh, no matches, empty, and 200% text at phone, tablet and desktop widths.
 - `flutter analyze` clean and `flutter test` green before a phase is ticked.
 
 ## Anti-patterns (rejected)
