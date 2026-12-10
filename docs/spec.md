@@ -101,11 +101,12 @@ Errors never leak a stack trace or internal class names. An unexpected error is 
 
 ## 5. Flutter app
 
-One screen, **Employees**, plus an employee details sheet. Material 3, light and dark mode, the look of a production HR tool: calm surfaces, one accent colour, the green kept for the highlight.
+One screen, **Employees**, plus an employee details sheet. Material 3, light and dark mode (following the device by default, switchable in the app), the look of a production HR tool: calm surfaces, one accent colour, the green kept for the highlight.
 
 **Content**
 
-- **App bar:** fixed at the top in every state, so Sort and Refresh are always in reach: the "Employees" title, a **Refresh** button (pull to refresh is not obvious on desktop and web) and a **Sort** menu: Name A–Z · Longest service · Newest first.
+- **App bar:** fixed at the top in every state, so Sort, Refresh and Theme are always in reach: the "Employees" title, a **Sort** menu (Name A–Z · Longest service · Newest first), a **Refresh** button (pull to refresh is not obvious on desktop and web) and a **Theme** menu.
+- **Theme menu:** System (the default: follows the device's light or dark setting, live) · Light · Dark, with the current choice ticked. Its icon shows the choice (monitor, sun, moon). The whole app cross-fades to the new colours. The choice is saved on the device and used from the first frame of the next launch; a missing or unknown saved value means System.
 - **Overview:** three stat cards: Total, Active (with "% of team") and Long service (with "% of active"). Counted from the API fields, not recomputed.
 - **Toolbar, pinned while scrolling:** **search** by name, designation or department, and **filter chips** with counts: All · Long service · Active · Inactive. Search, filter and sort are client-side on the loaded list.
 - **Results line:** "Showing 8 of 20" and the legend: "5+ yrs" badge = active with more than 5 years of service.
@@ -115,7 +116,22 @@ One screen, **Employees**, plus an employee details sheet. Material 3, light and
 - **Highlighted employee:** green tint, a green accent bar on the leading edge **and** a "5+ yrs" badge with an icon, so the meaning isn't carried by colour alone.
 - **Details:** tapping an employee opens a bottom sheet on phones, a dialog on wide screens: avatar, name, designation, status, badge, then employee ID, email (with **Copy**), department, joining date and service. A highlighted employee gets a short line explaining why. Built from the loaded list, no extra request.
 
-**States:** a skeleton of the real layout while loading; error view with the message and **Retry**; empty view ("No employees yet", or "No matches" when a filter or search hides everything, with a "Clear filters" button); pull to refresh, and a snackbar if a refresh fails while the list stays on screen.
+**States:**
+
+- *Loading:* a skeleton of the real layout with a **shimmer**: a soft light band sweeping across the grey shapes (static when the OS asks to reduce motion).
+- *Error:* "Couldn't load employees", an icon and a message that match the cause, and **Retry**:
+
+  | Cause | Icon | Message |
+  | --- | --- | --- |
+  | Server not running, or no network | Wi-Fi off | Check your internet connection and that the server is running, then try again. |
+  | Server too slow (timeout) | timer | The server is taking too long to answer. Try again in a moment. |
+  | `429` rate limit | hourglass | Too many requests in a short time. Wait a minute, then try again. |
+  | Any other error response | server | The server's own `message` (e.g. "Something went wrong on our side. Please try again."), or a generic line if it sent none |
+  | A body the app can't read | file warning | The server sent data the app could not read. |
+  | Anything else | warning | Something went wrong. Please try again. |
+
+  Raw exception text is never shown. A failed **refresh** keeps the list on screen and shows the same message in a snackbar.
+- *Empty:* "No employees yet" ("Employees will appear here once they're added.") with a **Refresh** button; or "No matches" naming the search ("Nothing matches "xyz" in Inactive.") with **Clear filters**.
 
 **Responsive:** content capped at a readable max width and centred; works from a small phone to a wide desktop window, portrait and landscape. Survives 200% text scale.
 
@@ -128,6 +144,7 @@ One screen, **Employees**, plus an employee details sheet. Material 3, light and
 ```text
 lib/
 ├── core/model/employee/employee_model.dart   # EmployeeModel with CorextraJsonModel
+├── feature/theme/     # ThemeRepo (saved on the device), ThemeCubit (System · Light · Dark), the app bar's ThemeMenu
 └── feature/employee/
     ├── domain/        # EmployeeDataSource, EmployeeRepo (abstract classes)
     ├── data/          # EmployeeDataSourceImpl (Dio `api`), EmployeeRepoImpl
@@ -164,6 +181,8 @@ Flutter:
 - [x] The envelope: `data` is read from a success body; a body without a list under `data` is an error, never an empty list; the server's `message` is what an error shows.
 - [x] Widget: a highlighted employee shows the badge and green accent; a non-highlighted one doesn't; error → Retry → list; filter, no matches, clear filters, empty list; tapping an employee opens the details.
 - [x] Widget: at 200% text the list and the details fit, without overflow, on a phone, a tablet and a desktop width.
+- [x] States: every error cause above gives its message (the backend's own message when it sent one, never raw exception text); a `429` on load shows the wait message and Retry; "No employees yet" has a Refresh button that loads the list; "No matches" names the search.
+- [x] Theme: the saved choice is read back (missing or unknown → System) and a new choice is saved; the cubit starts from the saved choice and switches; picking Dark in the menu turns the app dark and ticks Dark.
 
 ## 8. Out of scope
 

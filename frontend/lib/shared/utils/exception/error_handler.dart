@@ -1,21 +1,45 @@
-import 'package:corextra/corextra.dart';
 import 'package:dio/dio.dart';
 
-/// Turns any error a cubit catches into a message that is safe to show the user.
+/// Why a request failed, as far as the user needs to know.
+enum ErrorKind { offline, timeout, tooManyRequests, server, badData, unknown }
+
+/// Turns any error a cubit catches into a cause and a message that is safe to
+/// show the user. Raw exception text never reaches the screen.
 abstract final class ErrorHandler {
-  static String getErrorMessage(Object error) => switch (error) {
-    DioException() => _dioMessage(error),
-    FormatException() => 'The server sent data the app could not read.',
-    _ => 'Something went wrong. Please try again.',
+  static ErrorKind kindOf(Object error) => switch (error) {
+    DioException(
+      type: DioExceptionType.connectionError ||
+          DioExceptionType.connectionTimeout,
+    ) =>
+      ErrorKind.offline,
+    DioException(
+      type: DioExceptionType.sendTimeout || DioExceptionType.receiveTimeout,
+    ) =>
+      ErrorKind.timeout,
+    DioException(response: Response(statusCode: 429)) =>
+      ErrorKind.tooManyRequests,
+    DioException(response: Response()) => ErrorKind.server,
+    FormatException() => ErrorKind.badData,
+    _ => ErrorKind.unknown,
   };
 
-  // The backend's `{"message": "..."}` when it sent one, otherwise a friendly
-  // message for network problems (timeouts, server not running).
-  static String _dioMessage(DioException error) {
-    final data = error.response?.data;
+  static String getErrorMessage(Object error) => switch (kindOf(error)) {
+    ErrorKind.offline => 'Check your internet connection and that the server is running, then try again.',
+    ErrorKind.timeout =>
+      'The server is taking too long to answer. Try again in a moment.',
+    ErrorKind.tooManyRequests =>
+      'Too many requests in a short time. Wait a minute, then try again.',
+    ErrorKind.server =>
+      _serverMessage(error) ??
+          'The server could not complete the request. Please try again.',
+    ErrorKind.badData => 'The server sent data the app could not read.',
+    ErrorKind.unknown => 'Something went wrong. Please try again.',
+  };
+
+  // The backend's envelope carries a `message` written for people (spec §4).
+  static String? _serverMessage(Object error) {
+    final data = error is DioException ? error.response?.data : null;
     final message = data is Map ? data['message'] : null;
-    return message is String && message.isNotEmpty
-        ? message
-        : DioErrorHandler.getErrorMessage(error);
+    return message is String && message.isNotEmpty ? message : null;
   }
 }

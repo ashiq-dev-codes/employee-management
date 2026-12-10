@@ -2,13 +2,14 @@ import 'dart:math' as math;
 
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/refresh_button.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/sort_menu.dart';
+import 'package:employee_management/feature/theme/presentation/widget/theme_menu.dart';
 import 'package:employee_management/shared/text_styles/app_text.dart';
 import 'package:employee_management/shared/text_styles/sizes/app_font_size.dart';
 import 'package:employee_management/shared/utils/responsive/content_layout.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The page's top bar: brand mark and title, then sort and refresh, lined up
+/// The page's top bar: brand mark and title, then sort, refresh and theme, lined up
 /// with the content's gutters so it stays aligned on wide screens.
 class EmployeeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const EmployeeAppBar({super.key});
@@ -60,7 +61,7 @@ class EmployeeAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ],
       ),
-      actions: const [SortMenu(), RefreshButton()],
+      actions: const [SortMenu(), RefreshButton(), ThemeMenu()],
     );
   }
 }

@@ -5,18 +5,47 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final request = RequestOptions(path: 'employees');
 
-  test("shows the backend's message when it sent one", () {
-    final error = DioException.badResponse(
-      statusCode: 404,
-      requestOptions: request,
-      response: Response(
+  DioException errorResponse(int status, [Object? body]) =>
+      DioException.badResponse(
+        statusCode: status,
         requestOptions: request,
-        statusCode: 404,
-        data: {'status': false, 'message': 'Employee not found.', 'data': null},
-      ),
-    );
+        response: Response(
+          requestOptions: request,
+          statusCode: status,
+          data: body,
+        ),
+      );
 
+  test("shows the backend's message when it sent one", () {
+    final error = errorResponse(404, {
+      'status': false,
+      'message': 'Employee not found.',
+      'data': null,
+    });
+
+    expect(ErrorHandler.kindOf(error), ErrorKind.server);
     expect(ErrorHandler.getErrorMessage(error), 'Employee not found.');
+  });
+
+  test('an error response without a message gets a generic line', () {
+    expect(
+      ErrorHandler.getErrorMessage(errorResponse(502, '<html>Bad gateway')),
+      'The server could not complete the request. Please try again.',
+    );
+  });
+
+  test('a 429 asks the user to wait, not "Too Many Attempts."', () {
+    final error = errorResponse(429, {
+      'status': false,
+      'message': 'Too Many Attempts.',
+      'data': null,
+    });
+
+    expect(ErrorHandler.kindOf(error), ErrorKind.tooManyRequests);
+    expect(
+      ErrorHandler.getErrorMessage(error),
+      'Too many requests in a short time. Wait a minute, then try again.',
+    );
   });
 
   test('explains a server that is not running', () {
@@ -25,13 +54,28 @@ void main() {
       reason: 'refused',
     );
 
+    expect(ErrorHandler.kindOf(error), ErrorKind.offline);
     expect(
       ErrorHandler.getErrorMessage(error),
-      'Could not connect to the server. Please check your network.',
+      'Check your internet connection and that the server is running, then try again.',
+    );
+  });
+
+  test('explains a server that is too slow', () {
+    final error = DioException.receiveTimeout(
+      timeout: const Duration(seconds: 15),
+      requestOptions: request,
+    );
+
+    expect(ErrorHandler.kindOf(error), ErrorKind.timeout);
+    expect(
+      ErrorHandler.getErrorMessage(error),
+      'The server is taking too long to answer. Try again in a moment.',
     );
   });
 
   test('explains a response the app could not read', () {
+    expect(ErrorHandler.kindOf(const FormatException()), ErrorKind.badData);
     expect(
       ErrorHandler.getErrorMessage(const FormatException()),
       'The server sent data the app could not read.',

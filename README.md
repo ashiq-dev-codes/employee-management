@@ -22,7 +22,9 @@ Built spec-first with an AI coding agent (Claude Code). The spec is the contract
 - The Flutter app shows them as a **table** on wide screens and as **compact rows** on phones and tablets. A highlighted employee has a green tint, a green border, a green bar on the leading edge **and** a "5+ yrs" badge, so the meaning never depends on colour alone.
 - Stat cards (total, active, long service), a search-and-filter toolbar that stays pinned while scrolling, a sort menu (name, longest service, newest), a Refresh button and pull to refresh.
 - Tap an employee for their details: a bottom sheet on phones, a dialog on wide screens, with copy-to-clipboard for the email.
-- Skeleton loading, empty and error states with Retry; light and dark mode; motion that switches off when the OS asks to reduce it.
+- A shimmering skeleton while loading; error screens that say what went wrong (server down, too slow, too many requests, server error) with Retry; empty states with a way out (Refresh, Clear filters).
+- Light and dark mode: follows the device by default, or pick Light or Dark from the app bar's Theme menu; the choice is saved for next time.
+- Motion that switches off when the OS asks to reduce it.
 
 **The rule** lives in one place, the backend's `EmployeeTenurePolicy`: highlighted when `is_active` and the joining date is **before** today minus 5 years. Exactly 5 years is not highlighted, 5 years and 1 day is, and 29 February is handled. The app renders `is_highlighted`; it never recomputes it. Every case is listed in [spec §2](docs/spec.md#2-business-rule-the-core-of-the-exercise).
 
@@ -83,7 +85,7 @@ Every frontend configuration first runs `adb reverse` for any connected Android 
 
 ```bash
 cd backend && php artisan test     # 26 tests: every row of the rule table, the envelope, 404 / 405 / 429 / 500
-cd frontend && flutter analyze && flutter test   # 47 tests: envelope parsing, model, cubits, rows, page flows, 200% text
+cd frontend && flutter analyze && flutter test   # 61 tests: envelope parsing, error messages, model, cubits, theme, rows, page flows, 200% text
 ```
 
 ## Use MySQL instead of SQLite
@@ -158,7 +160,7 @@ The assignment asked for an AI agent and a spec-driven process. This is how it w
 2. **Rules for the agent.** [AGENTS.md](AGENTS.md) (with one per app) fixes the architecture, priorities (correct and safe first, then simple, structured, user-friendly, responsive, animated), dependency policy and code style, so every step follows the same conventions.
 3. **Small steps, read and run.** The agent (Claude Code) built one phase at a time from the spec. I read each diff, ran it, and committed it myself.
 4. **Checked, not trusted.**
-   - Tests written from the spec's tables: 26 backend, 47 Flutter.
+   - Tests written from the spec's tables: 26 backend, 61 Flutter.
    - Deliberately breaking the code to prove the tests notice: changing `<` to `<=` in the rule fails 4 tests, ignoring `is_active` fails 2, defaulting a missing `is_highlighted` to green fails the model test, and highlighting every active employee in the row fails the row test.
    - Running the real app against the real API at phone, tablet and desktop sizes, in light and dark mode, and with the server stopped.
 

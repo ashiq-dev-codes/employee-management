@@ -5,7 +5,7 @@ import 'package:employee_management/shared/widgets/loading/skeleton.dart';
 import 'package:employee_management/shared/widgets/responsive/adaptive_row.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The loaded page's layout in grey shapes while the first load runs.
+/// The loaded page's layout in shimmering grey shapes while the first load runs.
 class EmployeeListSkeleton extends StatelessWidget {
   const EmployeeListSkeleton({super.key});
 
@@ -24,7 +24,7 @@ class EmployeeListSkeleton extends StatelessWidget {
           return SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(gutter, 8, gutter, kGap),
-            child: SkeletonPulse(
+            child: SkeletonShimmer(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

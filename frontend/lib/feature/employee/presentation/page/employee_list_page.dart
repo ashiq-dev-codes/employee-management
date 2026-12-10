@@ -6,7 +6,6 @@ import 'package:employee_management/feature/employee/presentation/widget/employe
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_list_skeleton.dart';
 import 'package:employee_management/injection_container.dart';
 import 'package:employee_management/shared/constant/constants.dart';
-import 'package:employee_management/shared/utils/exception/error_handler.dart';
 import 'package:employee_management/shared/utils/extension/motion_extension.dart';
 import 'package:employee_management/shared/widgets/ui_states/error_state_widget.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -53,10 +52,8 @@ class EmployeeListView extends StatelessWidget {
               EmployeeListFailure(:final error) => ErrorStateWidget(
                 key: const ValueKey('error'),
                 title: "Couldn't load employees",
-                subtitle: ErrorHandler.getErrorMessage(error),
-                onTryAgainPressed: context
-                    .read<EmployeeListCubit>()
-                    .getEmployees,
+                error: error,
+                onRetry: context.read<EmployeeListCubit>().getEmployees,
               ),
               EmployeeListSuccess() => EmployeeListContent(
                 key: const ValueKey('content'),

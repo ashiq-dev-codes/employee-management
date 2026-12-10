@@ -1,4 +1,5 @@
 import 'package:corextra/corextra.dart';
+import 'package:employee_management/core/enum/employee/employee_filter.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
@@ -62,7 +63,7 @@ class EmployeeListContent extends StatelessWidget {
               if (visible.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: _EmptyResults(isFiltering: filter.isFiltering),
+                  child: _EmptyResults(filter: filter),
                 )
               else
                 SliverPadding(
@@ -175,28 +176,44 @@ class _EmployeeTiles extends StatelessWidget {
 }
 
 class _EmptyResults extends StatelessWidget {
-  const _EmptyResults({required this.isFiltering});
+  const _EmptyResults({required this.filter});
 
-  final bool isFiltering;
+  final EmployeeFilterState filter;
 
   @override
   Widget build(BuildContext context) {
-    if (!isFiltering) {
-      return const EmptyStateWidget(
-        icon: LucideIcons.inbox,
+    if (!filter.isFiltering) {
+      return EmptyStateWidget(
+        icon: LucideIcons.usersRound,
         title: 'No employees yet',
-        subtitle: 'Employees added in the backend will show up here. Pull down or tap Refresh.',
+        subtitle: "Employees will appear here once they're added.",
+        action: OutlinedButton.icon(
+          onPressed: () => refreshEmployees(context),
+          icon: const Icon(LucideIcons.refreshCw, size: 18),
+          label: const Text('Refresh'),
+        ),
       );
     }
     return EmptyStateWidget(
       icon: LucideIcons.searchX,
       title: 'No matches',
-      subtitle: 'No employee matches this filter or search.',
+      subtitle: _noMatchesText(),
       action: OutlinedButton.icon(
         onPressed: context.read<EmployeeFilterCubit>().clear,
         icon: const Icon(LucideIcons.x, size: 18),
         label: const Text('Clear filters'),
       ),
     );
+  }
+
+  // Names what is hiding everyone, so the way out is obvious.
+  String _noMatchesText() {
+    final query = filter.query.trim();
+    final chip = filter.filter == EmployeeFilter.all
+        ? ''
+        : ' in ${filter.filter.label}';
+    return query.isEmpty
+        ? 'No employees in ${filter.filter.label}.'
+        : 'Nothing matches "$query"$chip.';
   }
 }

@@ -7,12 +7,15 @@ import 'package:employee_management/feature/employee/presentation/cubit/employee
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
+import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/employee_fixtures.dart';
+import '../../../../helpers/fake_theme_repo.dart';
 
 /// A repo whose answer the test releases when it wants, to see the loading state.
 class _PendingRepo implements EmployeeRepo {
@@ -42,6 +45,7 @@ void main() {
               create: (_) => EmployeeListCubit(repo: repo)..getEmployees(),
             ),
             BlocProvider(create: (_) => EmployeeFilterCubit()),
+            BlocProvider(create: (_) => ThemeCubit(repo: FakeThemeRepo())),
           ],
           child: const EmployeeListView(),
         ),
@@ -82,9 +86,12 @@ void main() {
 
     expect(find.text("Couldn't load employees"), findsOneWidget);
     expect(
-      find.text('Could not connect to the server. Please check your network.'),
+      find.text(
+        'Check your internet connection and that the server is running, then try again.',
+      ),
       findsOneWidget,
     );
+    expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);
 
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
@@ -92,6 +99,38 @@ void main() {
     expect(repo.calls, 2);
     expect(find.text("Couldn't load employees"), findsNothing);
     expect(find.text('Asha Rao'), findsOneWidget);
+  });
+
+  testWidgets('a rate-limited load asks the user to wait, with Retry', (
+    tester,
+  ) async {
+    final request = RequestOptions(path: 'employees');
+    final repo = FakeEmployeeRepo([
+      DioException.badResponse(
+        statusCode: 429,
+        requestOptions: request,
+        response: Response(
+          requestOptions: request,
+          statusCode: 429,
+          data: {
+            'status': false,
+            'message': 'Too Many Attempts.',
+            'data': null,
+          },
+        ),
+      ),
+    ]);
+    await pumpPage(tester, repo);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Too many requests in a short time. Wait a minute, then try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(LucideIcons.hourglass), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
   });
 
   testWidgets('filter chips narrow the list', (tester) async {
@@ -170,6 +209,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzz');
       await tester.pumpAndSettle();
       expect(find.text('No matches'), findsOneWidget);
+      expect(find.text('Nothing matches "zzz".'), findsOneWidget);
 
       await tester.tap(find.text('Clear filters'));
       await tester.pumpAndSettle();
@@ -219,10 +259,19 @@ void main() {
     });
   }
 
-  testWidgets('an empty company says so', (tester) async {
-    await pumpPage(tester, FakeEmployeeRepo([<EmployeeModel>[]]));
+  testWidgets('an empty company says so, and Refresh loads new employees', (
+    tester,
+  ) async {
+    final repo = FakeEmployeeRepo([<EmployeeModel>[], sampleEmployees]);
+    await pumpPage(tester, repo);
     await tester.pumpAndSettle();
 
     expect(find.text('No employees yet'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Refresh'));
+    await tester.pumpAndSettle();
+
+    expect(repo.calls, 2);
+    expect(find.text('Asha Rao'), findsOneWidget);
   });
 }

@@ -2,10 +2,10 @@ import 'package:employee_management/app.dart';
 import 'package:employee_management/injection_container.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Registers dependencies, then shows the app.
-void main() {
+/// Registers dependencies (reading the saved theme), then shows the app.
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  initDependencies();
+  await initDependencies();
 
   runApp(const App());
 }

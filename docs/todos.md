@@ -158,6 +158,10 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] ✍️ Commit the iOS/macOS CocoaPods files Flutter generated on the first native build (`Podfile.lock`, `project.pbxproj`, `contents.xcworkspacedata`)
 - [x] 🤖 Rate limit: 60 requests a minute per IP on `/api/employees*` (spec §4), `429` in the envelope with `Retry-After`; new feature test, which fails without the limit → 26 backend tests
 - [x] 🤖 README "Before production" checklist: debug off, login (Sanctum), CORS locked to the app's domain, HTTPS, trusted proxies + shared cache for the limit, real database, caching, monitoring
+- [x] 🤖 Theme menu in the app bar: System (default) · Light · Dark, saved on the device with `shared_preferences`, read before the first frame, cross-fade between themes (spec §5) → new `feature/theme/`
+- [x] 🤖 Loading shimmer (`SkeletonShimmer`), error screens per cause (offline, timeout, 429, server, bad data) with Retry, empty states with Refresh / a "No matches" line naming the search → 61 Flutter tests
+- [x] 🤖 Checked in Chrome: theme switch and its saved choice after a reload, the shimmer, a real 429 screen
+- [ ] ✍️ Retake the README screenshots (the app bar now has the Theme button, the error screen has a new message)
 
 **Explain it back**
 
@@ -166,6 +170,10 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - What happens on request 61 in a minute, and what does the `Retry-After` header tell the client?
 - Why is the limit counted per IP, and why would it break behind a load balancer without trusted proxies?
 - Why is `APP_DEBUG=true` fine on your laptop but dangerous on a server?
+- Why is the saved theme read in `main()` before `runApp`, and what would the user see if it were read later?
+- Why does `ThemeCubit` live above `MaterialApp` while the employee cubits live inside the page?
+- How does `ShaderMask` with `BlendMode.srcATop` paint the shimmer only on the grey shapes?
+- Which screen does a `429` show, and why not the server's "Too Many Attempts."?
 
 ## Phase 6 — Submit
 
