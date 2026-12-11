@@ -14,6 +14,7 @@ import 'package:employee_management/feature/employee/presentation/page/employee_
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
 import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
 import 'package:employee_management/injection_container.dart';
+import 'package:employee_management/shared/constant/constants.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -277,19 +278,30 @@ void main() {
   testWidgets('a page that fails to load offers a retry and keeps the list', (
     tester,
   ) async {
-    final repo = FakeEmployeeRepo([_page1, offline, _page2]);
+    // Page 2 fails (every time) until the test adds the good answer.
+    final repo = FakeEmployeeRepo([_page1, offline]);
     await pumpPage(tester, repo, size: const Size(1280, 900));
     await tester.pumpAndSettle();
 
     final retry = find.text("Couldn't load more. Tap to try again.");
-    await tester.scrollUntilVisible(retry, 400, scrollable: _list);
+    await tester.scrollUntilVisible(
+      find.text('Person 20'),
+      400,
+      scrollable: _list,
+    );
+    // One more pull past the end asks for page 2, which fails.
+    await tester.drag(_list, const Offset(0, -300));
     await tester.pumpAndSettle();
+
+    expect(repo.requests.last.page, 2);
+    expect(retry, findsOneWidget);
     expect(find.text('Person 20'), findsOneWidget);
 
+    repo.pages.add(_page2);
     await tester.tap(retry);
     await tester.pumpAndSettle();
 
-    expect(repo.calls, 3);
+    expect(repo.requests.last.page, 2);
     expect(retry, findsNothing);
     expect(find.text('Person 21'), findsOneWidget);
   });
@@ -303,6 +315,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.fling(_list, const Offset(0, 400), 1000);
+    // The spinner stays for at least kMinBusy, even for a fast answer.
+    await tester.pump(kMinBusy);
     await tester.pumpAndSettle();
 
     expect(repo.calls, 2);
