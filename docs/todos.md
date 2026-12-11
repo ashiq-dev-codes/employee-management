@@ -227,6 +227,8 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Flutter auth in zero_40's shape: one `AuthDataSource`, a pass-through `AuthRepo`, `LogInParam`, one `AuthCubit` (autoLogin from the splash, login, logout); removed `AuthSession`, `AuthInterceptor`, `LoginCubit`, the local data source and the theme repo
 - [x] 🤖 corextra: `FormValidators` (spec §4 wording as `message:`) replaced the app's `Validators`; `isStringEmpty`, `debugLog`, `DioErrorHandler` for no-answer errors
 - [x] 🤖 Tests rewritten for the new pieces; `flutter analyze` clean, 141 Flutter tests green
+- [x] 🤖 Removed `device_name` from the login (spec, API docs, backend, Flutter): nothing used it; every token is named `app`
+- [x] 🤖 Refresh you can see: the spinner stays at least 0.6 s (`kMinBusy`), then "Employee list updated." or the error (spec §5 first)
 - [ ] 🤖 Automated run (`scripts/test.sh e2e`) green after the change
 
 **Explain it back**

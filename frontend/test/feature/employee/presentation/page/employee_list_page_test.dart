@@ -195,21 +195,34 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
-  testWidgets('the Refresh button reloads the list', (tester) async {
-    final repo = FakeEmployeeRepo([
-      sampleEmployees,
-      [employee(id: 4, name: 'Nadia Khan')],
-    ]);
-    await pumpPage(tester, repo);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'the Refresh button reloads the list, spins long enough to see, then says so',
+    (tester) async {
+      final repo = FakeEmployeeRepo([
+        sampleEmployees,
+        [employee(id: 4, name: 'Nadia Khan')],
+      ]);
+      await pumpPage(tester, repo);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Refresh'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Refresh'));
+      // The fake answers at once, yet the spinner is still there at 0.5 s.
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.descendant(
+          of: find.byTooltip('Refresh'),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
 
-    expect(repo.calls, 2);
-    expect(find.text('Nadia Khan'), findsOneWidget);
-    expect(find.text('Asha Rao'), findsNothing);
-  });
+      await tester.pumpAndSettle();
+      expect(repo.calls, 2);
+      expect(find.text('Nadia Khan'), findsOneWidget);
+      expect(find.text('Asha Rao'), findsNothing);
+      expect(find.text('Employee list updated.'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'a search with no results offers Clear filters, which brings everyone back',

@@ -29,3 +29,6 @@ const kDurationFast = Duration(milliseconds: 150);
 const kDurationMedium = Duration(milliseconds: 250);
 const kDurationSlow = Duration(milliseconds: 350);
 const kStaggerStep = Duration(milliseconds: 40);
+
+/// How long a busy spinner stays at least, so a fast answer is still seen.
+const kMinBusy = Duration(milliseconds: 600);

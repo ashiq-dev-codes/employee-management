@@ -290,6 +290,7 @@ System (the default: follows the device's light or dark setting, live) · Light 
   | Anything else | warning | Something went wrong. Please try again. |
 
   Raw exception text is never shown. A failed **refresh**, save or delete keeps the screen as it was and shows the message in a snackbar (a save failure in the form itself).
+- *Refreshing:* the list stays on screen; the Refresh button (or the pull indicator) spins for at least 0.6 s, so even a fast answer is seen, then a snackbar says "Employee list updated." (or why it failed).
 - *Empty:* "No employees yet" ("Add your first employee to get started.") with **Add employee**; or "No matches" naming the search ("Nothing matches "xyz" in Inactive.") with **Clear filters**.
 
 ### Responsive, motion, accessibility

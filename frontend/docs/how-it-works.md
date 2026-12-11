@@ -69,7 +69,7 @@ Files: `feature/home/presentation/page/home_page.dart`, `feature/employee/presen
 2. `EmployeeListCubit` calls `GET /api/employees` and shows a shimmering skeleton meanwhile.
 3. The list arrives with `years_of_service` and `is_highlighted` already worked out by the server. **The app never works out the 5-year rule itself**: it shows what the API says.
 4. Search, filter chips and sort are handled by a separate `EmployeeFilterCubit`, on the list already loaded. So they are instant and need no request.
-5. **Refresh** (button or pull down) loads again while keeping the current list on screen. If it fails, a snackbar says why and the list stays.
+5. **Refresh** (button or pull down) loads again while keeping the current list on screen. The spinner stays at least 0.6 s, so even a fast local answer is seen, then a snackbar says "Employee list updated.". If it fails, the snackbar says why and the list stays.
 
 ## Adding, editing and deleting
 
