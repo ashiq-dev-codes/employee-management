@@ -1,6 +1,6 @@
 # Employee Management
 
-A small but complete employee system: a **Laravel API** and a **Flutter app** where an **admin signs in**, sees a **dashboard** of the team, and **adds, edits and deletes** employees. Employees who are **active** and have **more than 5 years** of service are highlighted in green.
+A small but complete employee system: a **Laravel API** and a **Flutter app**. An **admin signs in**, sees a **dashboard** of the team, and **adds, edits and deletes** employees. Employees who are **active** with **more than 5 years** of service are highlighted in green.
 
 | Dashboard (desktop) | Dashboard, dark |
 | --- | --- |
@@ -18,173 +18,146 @@ A small but complete employee system: a **Laravel API** and a **Flutter app** wh
 | --- | --- | --- | --- |
 | ![Phone dashboard in dark mode](docs/screenshots/phone-dashboard-dark.png) | ![Phone employee list in dark mode](docs/screenshots/phone-employees-dark.png) | ![Splash explaining the server can't be reached, with Retry](docs/screenshots/phone-error.png) | ![Login with the brand panel on a wide window](docs/screenshots/login-wide.png) |
 
+## Contents
+
+1. [What it does](#what-it-does)
+2. [Run it](#run-it)
+3. [Run it from VS Code](#run-it-from-vs-code)
+4. [How it works](#how-it-works)
+5. [Tests](#tests)
+6. [Documentation](#documentation)
+7. [How I used AI](#how-i-used-ai)
+8. [Decisions and trade-offs](#decisions-and-trade-offs)
+9. [Before production](#before-production)
+10. [What I'd add next](#what-id-add-next)
+
 ## What it does
 
-- **Sign in, admins only.** A splash screen checks the saved token with the API and signs straight in; otherwise the login page. Wrong credentials show under the email; an employee's account gets "Only admins can use this app."; an expired token returns to login with a note saying why.
-- **Dashboard** (the home page): a greeting, four stat cards (total, active, long service, inactive), department bars with the long-service part in green, the longest-serving employees with **View all**, and recent joiners.
-- **Employees:** a **table** on wide screens and **compact rows** on phones and tablets, a pinned search-and-filter toolbar, sort (name, longest service, newest), Refresh and pull to refresh. Tap anyone for their details.
-- **Add, edit, delete:** a form (a dialog on wide screens, a full page on phones) checked as you type and again by the server, whose `422` messages appear under the right field; department suggestions; a date picker; "Discard changes?" before losing edits; delete asks first. The list updates in place from the server's answer.
-- **One app, three shapes:** a bottom bar on phones, an icon rail on tablets, a sidebar with the account on desktops, chosen by window width.
-- A highlighted employee has a green tint, a green border, a green bar on the leading edge **and** a "5+ yrs" badge, so the meaning never depends on colour alone.
-- A shimmering skeleton while loading; error screens that say what went wrong (offline, too slow, too many requests, server error) with Retry; empty states with a way out.
-- Light and dark mode (System by default, or pick one; the choice is saved), and motion that switches off when the OS asks to reduce it.
+- **Sign in, admins only.** A splash screen checks the saved sign-in with the API and goes straight in; otherwise the login page.
+- **Dashboard:** stat cards (total, active, long service, inactive), department bars, the longest-serving people and recent joiners.
+- **Employees:** search, filters, sort and refresh. A table on wide screens, rows on phones. Tap anyone for their details.
+- **Add, edit, delete:** a form checked as you type and again by the server, "Discard changes?" before losing edits, and a confirmation before deleting.
+- **Every size:** a bottom bar on phones, an icon rail on tablets, a sidebar on desktops. Light and dark mode. Clear loading, empty and error states with **Retry**.
+- **The rule:** highlighted when **active** and the joining date is **before** today minus 5 years (exactly 5 years is not; 5 years and 1 day is; 29 February is handled). It lives in **one place**, the backend's `EmployeeTenurePolicy`. The app shows the API's `is_highlighted` and never works it out itself. Every case: [spec §2](docs/spec.md#2-business-rule-the-core-of-the-exercise).
 
-**Demo admin:** `admin@example.com` / `password` (seeded for local use only; see [Before production](#before-production)). Debug builds of the app open Login with it already filled in.
-
-**The rule** lives in one place, the backend's `EmployeeTenurePolicy`: highlighted when `is_active` and the joining date is **before** today minus 5 years. Exactly 5 years is not highlighted, 5 years and 1 day is, and 29 February is handled. The app renders `is_highlighted`; it never recomputes it. Every case is listed in [spec §2](docs/spec.md#2-business-rule-the-core-of-the-exercise).
-
-## Prerequisites
-
-| Part | Needs |
-| --- | --- |
-| Backend | PHP 8.3+ and Composer 2 (`brew install php composer` on macOS). SQLite is built into PHP, so no database server is needed. |
-| Frontend | Flutter stable 3.50+ (Dart 3.14+), plus Chrome, Xcode (iOS / macOS) or Android Studio for the device you want. |
+**Demo admin:** `admin@example.com` / `password` (for local use only; see [Before production](#before-production)). Debug builds of the app open Login with it already filled in.
 
 ## Run it
 
-**1. Backend** (terminal 1):
+**You need:**
+
+| For | Install |
+| --- | --- |
+| The API | PHP 8.3+ and Composer 2 (macOS: `brew install php composer`). No database server: SQLite is built into PHP |
+| The app | Flutter stable 3.50+, plus Chrome, Xcode (macOS / iOS) or Android Studio for your device |
+
+**1. The API** (terminal 1):
 
 ```bash
 cd backend
-composer setup
-composer dev
+composer setup     # first time only: packages, .env, key, database, demo data
+composer dev       # http://127.0.0.1:8000
 ```
 
-`composer setup` installs packages, creates `.env`, generates the app key, creates the SQLite file, then migrates and seeds the demo admin and 20 employees whose dates are relative to today, so every edge case of the rule is always on screen. `composer dev` serves the API on `http://127.0.0.1:8000`.
-
-Check it (every employee route needs an admin's token):
-
-```bash
-TOKEN=$(curl -s -X POST http://127.0.0.1:8000/api/auth/login -H 'Accept: application/json' \
-  -d email=admin@example.com -d password=password | php -r 'echo json_decode(stream_get_contents(STDIN))->data->token;')
-curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/api/employees
-```
-
-**2. Frontend** (terminal 2):
+**2. The app** (terminal 2):
 
 ```bash
 cd frontend
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome     # or -d macos, an iOS simulator, an Android emulator
 ```
 
-Use `-d macos`, an iOS simulator or an Android emulator the same way. The app finds the API on its own:
+**3. Sign in** with the demo admin.
 
-| Where the app runs | API URL it uses |
-| --- | --- |
-| Chrome, macOS, iOS simulator | `http://127.0.0.1:8000/api` (default) |
-| Android emulator | `http://10.0.2.2:8000/api` (default: the emulator's address for your computer) |
-| A real Android phone on USB | Run `adb reverse tcp:8000 tcp:8000` once, then `flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api`. The phone's `localhost:8000` now reaches your computer over the cable, on any Wi-Fi. |
+A real Android phone or iPhone needs one more step: see [frontend/docs/running.md](frontend/docs/running.md#each-device).
 
-Sign in with the demo admin. To see the error states, stop the API and tap **Refresh** or restart the app; start it again and tap **Retry**.
+## Run it from VS Code
 
-### Or from VS Code
+The project ships its VS Code setup (`.vscode/launch.json` and `.vscode/tasks.json`), so there is nothing to configure:
 
-Open the repo folder in VS Code (with the Flutter extension) and pick a configuration in **Run and Debug**:
+1. Open the **`employee-management` folder** in VS Code, with the **Flutter** extension installed.
+2. Open **Run and Debug** (⇧⌘D / Ctrl+Shift+D).
+3. The first time, run **backend (first-time setup)**.
+4. Then pick **full stack (backend + frontend)** and press ▶. The app opens on the device in the status bar.
 
 | Configuration | What it does |
 | --- | --- |
-| **backend (first-time setup)** | `composer setup`, once after cloning |
-| **full stack (backend + frontend)** | The API and the app together, on the device chosen in the status bar |
-| frontend · backend | Either one on its own; the frontend also has profile, release and network-inspector variants |
-| backend (reset demo data) | Re-seeds, so the date-relative demo data matches today again |
-| backend tests · frontend tests | The two test suites |
+| **full stack (backend + frontend)** | The API and the app together. Stopping one stops both |
+| **backend (first-time setup)** | Once after cloning: packages, `.env`, database, demo data |
+| backend | The API only, on port 8000 (reachable from phones on the same Wi-Fi) |
+| backend (reset demo data) | Fresh demo data with dates relative to today |
+| backend (database shell) | A SQL prompt on the database ([how to use it](backend/docs/database.md#query-it-from-the-terminal)) |
+| frontend | The app only, in debug mode |
+| frontend (profile mode) · frontend (release mode) | The app at release speed |
+| frontend (network inspector) | The app with a floating panel listing every API request and response |
+| backend tests · frontend tests | One app's tests |
+| automated tests (full app) | The real app on macOS clicking through every journey, against a throwaway API |
+| all tests | Every test of both apps |
 
-Every frontend configuration first runs `adb reverse` for any connected Android phone or emulator, then uses `127.0.0.1`, so the same configuration works in Chrome, on macOS, in the iOS simulator, in the Android emulator and on a real phone.
+Every **frontend** configuration first runs the **adb reverse API port** task: if an Android phone or emulator is plugged in, its `127.0.0.1:8000` now reaches your computer over USB; otherwise it does nothing. So the same configuration works on Chrome, macOS, the iOS simulator, the Android emulator and a real Android phone.
 
-## Run the tests
+## How it works
 
-Four layers, fastest first ([spec §7](docs/spec.md#7-tests-acceptance)), with one script:
-
-```bash
-scripts/test.sh            # everything: unit and API tests of both apps, then the automated run
-scripts/test.sh unit       # backend PHPUnit; Flutter analyze and test (about 10 seconds)
-scripts/test.sh e2e        # the whole app on macOS against a real API (about a minute after the first build)
-scripts/test.sh e2e chrome # …or on another device from `flutter devices`
+```text
+┌──────────────────────────┐   HTTP / JSON + token    ┌──────────────────────────┐        ┌─────────────────────────┐
+│ Flutter app (frontend/)  │ ───────────────────────▶ │ Laravel API (backend/)   │ ─────▶ │ SQLite file             │
+│ phones, tablets, desktop │ ◀─────────────────────── │ checks token + admin,    │ ◀───── │ database/database.sqlite│
+│ shows what the API says  │   {status, message,data} │ validates, applies rule  │        │ users, employees, tokens│
+└──────────────────────────┘                          └──────────────────────────┘        └─────────────────────────┘
 ```
 
-| Layer | Backend | Flutter |
+1. **Sign in:** the app sends the email and password to `POST /api/auth/login`. The API checks them and the role (admins only) and returns a **token** that lasts 7 days.
+2. **The token** is saved in the device's secure storage (Keychain / Keystore) and sent with every request. On the next launch the app checks it with `GET /api/auth/me` and goes straight in.
+3. **Every request** passes the API's checks in order (valid token → admin → not too many requests → valid input) before any data is touched. A failed check returns an error in the same JSON shape as a success.
+4. **Employees** come back with `years_of_service` and `is_highlighted` worked out for **today** by the API. The app only displays them.
+5. **Saving** writes the employee and their user account together, in one transaction. The app then shows the employee the server sent back, so the highlight is always the server's.
+
+| Part | Built as | Read more |
 | --- | --- | --- |
-| **Unit: logic** (no database, network or screen) | `tests/Unit`: the 5-year rule table, `EmployeeService` and `AuthService` with in-memory repositories, `ApiResponse`'s error mapping | `test/`: models, cubits, validators, error messages, display text, token storage |
-| **Unit: API** | `tests/Feature`: every endpoint over Laravel's HTTP kernel and an in-memory database: sign-in and roles, 401 / 403 on every route, add / edit / delete, every validation rule, 404 / 405 / 429 / 500, the data migration | `test/`: each API call against a fake HTTP server (method, path, body, envelope), the token header and expiry |
-| **Widget** | | `test/`: login, shell sizes, dashboard, list, add / edit / delete, filters, 200% text at three widths |
-| **Automated (end-to-end)** | | `integration_test/`: the real app against `php artisan serve` on its own freshly seeded SQLite file: sign in, a restart that stays signed in, add → duplicate email → edit to ten years (now green, by the server) → inactive → delete, and the phone layout |
-
-Counts: 126 backend tests, 142 Flutter tests, 4 automated journeys.
-
-The automated run never touches your development database: it builds `backend/database/e2e.sqlite`, serves it on port 8001, and deletes it afterwards.
-
-## Use MySQL instead of SQLite
-
-Create an empty database, then in `backend/.env`:
-
-```dotenv
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=employee_management
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-and run `php artisan migrate:fresh --seed`. Nothing else changes.
-
-## API
-
-Every response, success or error, has the same envelope:
-
-```json
-{ "status": true, "message": "Employees retrieved successfully.", "data": [ ... ] }
-{ "status": false, "message": "Employee not found.", "data": null }
-```
-
-The HTTP status code stays the source of truth; a validation error (`422`) adds `"errors": {"field": ["..."]}`. An unexpected error is a `500` with a generic message, never a stack trace.
-
-Everything except login needs `Authorization: Bearer <token>` from an **admin**: no or expired token → `401` "Unauthenticated.", an employee's token → `403` "Only admins can use this app.".
-
-| Method | Path | Response |
-| --- | --- | --- |
-| `POST` | `/api/auth/login` | `200`, `data`: `token`, `token_type`, `expires_at` (7 days), `user`; wrong email or password → `422` under `email`; 5 tries a minute |
-| `GET` | `/api/auth/me` | `200`, `data`: the signed-in user (the splash screen's check) |
-| `POST` | `/api/auth/logout` | `200`, revokes this token |
-| `GET` | `/api/employees` | `200`, `data`: every employee, sorted by name |
-| `GET` | `/api/employees/{id}` | `200`, `data`: one employee; `404` "Employee not found." |
-| `POST` | `/api/employees` | `201`, `data`: the new employee (its user is created too); `422` with a message per field |
-| `PUT` | `/api/employees/{id}` | `200`, `data`: the updated employee; `404` / `422` |
-| `DELETE` | `/api/employees/{id}` | `200`, removes the employee and their user; `404` |
-| any | unknown route or method | `404` / `405` in the same envelope |
-| any | `/api/employees*`, request 61 in a minute | `429` "Too Many Attempts." with `Retry-After` (60 a minute per signed-in user) |
-| `GET` | `/up` | `200` health check |
-
-One employee:
-
-```json
-{
-  "id": 1,
-  "employee_code": "EMP-0001",
-  "name": "Asha Rao",
-  "email": "asha.rao@example.com",
-  "designation": "Engineering Manager",
-  "department": "Engineering",
-  "joining_date": "2019-08-09",
-  "is_active": true,
-  "years_of_service": 7,
-  "is_highlighted": true
-}
-```
-
-## How it's built
+| **API** | Self-contained modules (`Auth`, `Employee`): Route → checks → Form Request → Controller → Service → Repository → Model | [backend/README.md](backend/README.md) |
+| **App** | By feature (`auth`, `home`, `employee`, `theme`): Page → Cubit → Repo → DataSource → Dio | [frontend/README.md](frontend/README.md) |
+| **Database** | Two main tables, `users` (who can sign in) and `employees` (the HR record) | [backend/docs/database.md](backend/docs/database.md) |
 
 ```text
 employee-management/
-├── docs/        spec.md (the contract), todos.md (step-by-step plan), screenshots/
-├── backend/     Laravel 13, API only: self-contained modules app/Modules/Auth/ and app/Modules/Employee/
-└── frontend/    Flutter: lib/feature/{auth,home,employee,theme}/, models in lib/core/model/
+├── backend/     Laravel API          → backend/README.md, backend/docs/
+├── frontend/    Flutter app          → frontend/README.md, frontend/docs/
+├── docs/        spec.md (the contract), todos.md (the plan), screenshots/
+├── scripts/     test.sh (every test layer)
+└── .vscode/     Run and Debug configurations
 ```
 
-- **Backend:** Route → `auth:sanctum` → `admin` → throttle → Form Request → Controller → Service → Repository → Model, with interfaces in `Contracts/`, DTOs, API Resources, and the rule in `EmployeeTenurePolicy` (pure: "today" is passed in, so tests use fixed dates). Two modules, each owning its migrations, factory, seeder and exceptions: **Auth** (users, roles, Sanctum tokens) and **Employee**, which depends on Auth and never the reverse. The envelope is one class, `app/Http/Responses/ApiResponse.php`: controllers call `ApiResponse::success(...)`, and one exception renderer in `bootstrap/app.php` turns every error into the same shape, so no controller has a try/catch. Details: [backend/AGENTS.md](backend/AGENTS.md).
-- **Frontend:** Page → Cubit → Repo → DataSource → Dio. Models use `CorextraJsonModel` from my [corextra](https://pub.dev/packages/corextra) package. The sign-in state (`AuthCubit`) decides the screen (Splash, Login or Home) with no router; the token lives in the device's secure storage (`flutter_secure_storage`) and an interceptor sends it and ends the session on a `401`. Details: [frontend/AGENTS.md](frontend/AGENTS.md).
-- **Rules for any agent or developer** working in the repo: [AGENTS.md](AGENTS.md).
+## Tests
+
+```bash
+scripts/test.sh             # everything (about 45 seconds)
+scripts/test.sh unit        # unit and API tests of both apps (about 10 seconds)
+scripts/test.sh e2e         # the whole app on macOS against a real API
+scripts/test.sh e2e chrome  # …or on another device from `flutter devices`
+```
+
+| Layer | Proves | Backend | App |
+| --- | --- | --- | --- |
+| **Unit: logic** | The rules, with no database, network or screen | `tests/Unit`: the rule table, services, error mapping | `test/`: models, cubits, checks, messages |
+| **Unit: API** | Each endpoint and each API call | `tests/Feature`: every endpoint, role, validation message and error | `test/`: each call against a fake server |
+| **Widget** | Every screen and state, at three widths and 200% text | | `test/` |
+| **Automated** | The real app and API together, the way a user clicks | | `integration_test/`: sign in, restart, add → edit → delete, phone layout |
+
+**126** backend tests, **142** app tests, **4** automated journeys. The automated run uses its own throwaway database (`backend/database/e2e.sqlite`, port 8001), so it never touches your data. Details: [spec §7](docs/spec.md#7-tests-acceptance).
+
+## Documentation
+
+| Doc | Read it for |
+| --- | --- |
+| [backend/README.md](backend/README.md) | Running the API, how a request flows, where things are, troubleshooting |
+| [backend/docs/api.md](backend/docs/api.md) | Every endpoint with requests, responses and errors |
+| [backend/docs/database.md](backend/docs/database.md) | How the SQLite file works, the tables, and **how to open and query it** (TablePlus, DB Browser, `php artisan db`) |
+| [frontend/README.md](frontend/README.md) | Running the app, its screens, where things are |
+| [frontend/docs/running.md](frontend/docs/running.md) | Every device (Chrome, macOS, iOS, Android, real phones), every VS Code configuration, troubleshooting |
+| [frontend/docs/how-it-works.md](frontend/docs/how-it-works.md) | Start-up, sign-in, saving, errors and sign-out, step by step |
+| [docs/spec.md](docs/spec.md) | The contract: the rule, data model, API, screens and tests |
+| [docs/todos.md](docs/todos.md) | How the work was split into steps |
+| [AGENTS.md](AGENTS.md) | Rules for anyone (or any AI agent) changing the code; one more per app |
 
 ## How I used AI
 
@@ -194,7 +167,7 @@ The assignment asked for an AI agent and a spec-driven process. This is how it w
 2. **Rules for the agent.** [AGENTS.md](AGENTS.md) (with one per app) fixes the architecture, priorities (correct and safe first, then simple, structured, user-friendly, responsive, animated), dependency policy and code style, so every step follows the same conventions.
 3. **Small steps, read and run.** The agent (Claude Code) built one phase at a time from the spec. I read each diff, ran it, and committed it myself.
 4. **Checked, not trusted.**
-   - Tests written from the spec's tables: 102 backend, 115 Flutter.
+   - Tests written from the spec's tables, in four layers: 126 backend tests, 142 Flutter tests and 4 automated journeys through the real app and API.
    - Deliberately breaking the code to prove the tests notice: changing `<` to `<=` in the rule fails 4 tests, ignoring `is_active` fails 2, defaulting a missing `is_highlighted` to green fails the model test, and highlighting every active employee in the row fails the row test.
    - Running the real app against the real API at phone, tablet and desktop sizes, in light and dark mode, and with the server stopped.
 
@@ -248,6 +221,6 @@ This project is set up to run on a laptop. Before putting it on a real server:
 - Employee self-service: employees set a password and see their own record (the data model already allows it).
 - An audit log of who changed what.
 - Server-side pagination, search and filters.
-- CI on GitHub Actions running both test suites and the analyzers on every push.
+- CI on GitHub Actions running `scripts/test.sh` on every push.
 - English/Arabic with right-to-left layout.
 - Deployment: Docker for the API and a web build of the app.

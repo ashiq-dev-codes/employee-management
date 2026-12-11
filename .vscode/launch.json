@@ -79,6 +79,30 @@
       "request": "launch",
       "command": "php artisan test",
       "cwd": "${workspaceFolder}/backend"
+    },
+    {
+      // A SQL prompt on the database in backend/.env (.tables, SELECT ...;, .quit). See backend/docs/database.md.
+      "name": "backend (database shell)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "php artisan db",
+      "cwd": "${workspaceFolder}/backend"
+    },
+    {
+      // The real app on macOS against a real API on a throwaway database (spec §7). The dev database is untouched.
+      "name": "automated tests (full app)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "scripts/test.sh e2e",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      // Every layer: backend and Flutter unit + API tests, then the automated run.
+      "name": "all tests",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "scripts/test.sh",
+      "cwd": "${workspaceFolder}"
     }
   ],
   "compounds": [
