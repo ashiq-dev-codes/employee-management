@@ -1,7 +1,5 @@
-import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/refresh_employees.dart';
 import 'package:employee_management/shared/constant/constants.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,16 +17,9 @@ class _RefreshButtonState extends State<RefreshButton> {
 
   @override
   Widget build(BuildContext context) {
-    // The first load already shows the skeleton.
-    final isLoading = context.select(
-      (EmployeeListCubit cubit) =>
-          cubit.state is EmployeeListInitial ||
-          cubit.state is EmployeeListLoading,
-    );
-
     return IconButton(
       tooltip: 'Refresh',
-      onPressed: _refreshing || isLoading ? null : _refresh,
+      onPressed: _refreshing ? null : _refresh,
       icon: AnimatedSwitcher(
         duration: kDurationFast,
         child: _refreshing

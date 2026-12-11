@@ -1,4 +1,4 @@
-import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/core/model/employee/employee_summary_model.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_dashboard_page/dashboard_greeting.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_dashboard_page/department_card.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_dashboard_page/long_service_card.dart';
@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 class DashboardContent extends StatelessWidget {
   const DashboardContent({
     super.key,
-    required this.list,
+    required this.summary,
     required this.onViewAllLongService,
     this.greetingName,
   });
@@ -23,7 +23,7 @@ class DashboardContent extends StatelessWidget {
   /// From this content width the cards sit side by side.
   static const double _twoColumnWidth = 840;
 
-  final EmployeeListSuccess list;
+  final EmployeeSummaryModel summary;
   final VoidCallback onViewAllLongService;
   final String? greetingName;
 
@@ -35,12 +35,12 @@ class DashboardContent extends StatelessWidget {
       builder: (context, constraints) {
         final (:gutter, columns: _) = contentLayout(constraints.maxWidth);
         final twoColumns = constraints.maxWidth - 2 * gutter >= _twoColumnWidth;
-        final departments = DepartmentCard(employees: list.employees);
+        final departments = DepartmentCard(departments: summary.departments);
         final longService = LongServiceCard(
-          employees: list.employees,
+          employees: summary.longServiceEmployees,
           onViewAll: onViewAllLongService,
         );
-        final recent = RecentJoinersCard(employees: list.employees);
+        final recent = RecentJoinersCard(employees: summary.recentJoiners);
 
         return RefreshIndicator(
           onRefresh: () => refreshEmployees(context),
@@ -50,7 +50,7 @@ class DashboardContent extends StatelessWidget {
             children: [
               DashboardGreeting(name: greetingName),
               kHeight20,
-              SummaryHeader(state: list, includeInactive: true),
+              SummaryHeader(summary: summary, includeInactive: true),
               if (twoColumns)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

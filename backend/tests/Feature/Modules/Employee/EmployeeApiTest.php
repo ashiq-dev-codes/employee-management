@@ -14,7 +14,7 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * GET /api/employees and /api/employees/{id} end to end as an admin: route, module, database, envelope (spec §4).
+ * GET /api/employees (first page) and /api/employees/{id} end to end as an admin: route, module, database, envelope (spec §4).
  */
 final class EmployeeApiTest extends TestCase
 {
@@ -33,6 +33,8 @@ final class EmployeeApiTest extends TestCase
         'is_highlighted',
     ];
 
+    private const META_KEYS = ['current_page', 'per_page', 'total', 'last_page'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,7 +42,7 @@ final class EmployeeApiTest extends TestCase
         $this->actingAsAdmin();
     }
 
-    public function test_list_returns_every_employee_sorted_by_name_with_the_spec_shape(): void
+    public function test_list_returns_employees_sorted_by_name_with_the_spec_shape(): void
     {
         Employee::factory()->withUser(['name' => 'Zara Khan'])->create();
         Employee::factory()->withUser(['name' => 'Asha Rao'])->create();
@@ -49,7 +51,7 @@ final class EmployeeApiTest extends TestCase
         $response = $this->getJson('/api/employees');
 
         $response->assertOk()
-            ->assertExactJsonStructure(['status', 'message', 'data' => ['*' => self::EMPLOYEE_KEYS]])
+            ->assertExactJsonStructure(['status', 'message', 'data' => ['*' => self::EMPLOYEE_KEYS], 'meta' => self::META_KEYS])
             ->assertJson(['status' => true, 'message' => 'Employees retrieved successfully.'])
             ->assertJsonCount(3, 'data');
         $this->assertSame(['Asha Rao', 'Meera Iyer', 'Zara Khan'], $response->json('data.*.name'));
@@ -79,6 +81,7 @@ final class EmployeeApiTest extends TestCase
             'status' => true,
             'message' => 'Employees retrieved successfully.',
             'data' => [],
+            'meta' => ['current_page' => 1, 'per_page' => 20, 'total' => 0, 'last_page' => 1],
         ]);
     }
 
@@ -172,7 +175,7 @@ final class EmployeeApiTest extends TestCase
     {
         config(['app.debug' => false]);
         $this->mock(EmployeeServiceInterface::class)
-            ->shouldReceive('getAll')
+            ->shouldReceive('paginate')
             ->andThrow(new RuntimeException('SQLSTATE secret details'));
 
         $this->getJson('/api/employees')

@@ -29,11 +29,14 @@ final class EmployeeTenurePolicy implements EmployeeTenurePolicyInterface
 
     public function isHighlighted(Employee $employee, DateTimeInterface $today): bool
     {
-        // Compare against a cutoff date, not yearsOfService(): "more than 5 years" includes
-        // 5 years and 1 day, which whole years would round down to 5.
-        $cutoff = $this->startOfDay($today)->subYears(self::HIGHLIGHT_MIN_YEARS);
+        return $employee->is_active && $employee->joining_date->lessThan($this->highlightCutoff($today));
+    }
 
-        return $employee->is_active && $employee->joining_date->lessThan($cutoff);
+    // A cutoff date, not yearsOfService(): "more than 5 years" includes 5 years and 1 day,
+    // which whole years would round down to 5.
+    public function highlightCutoff(DateTimeInterface $today): CarbonImmutable
+    {
+        return $this->startOfDay($today)->subYears(self::HIGHLIGHT_MIN_YEARS);
     }
 
     private function startOfDay(DateTimeInterface $today): CarbonImmutable

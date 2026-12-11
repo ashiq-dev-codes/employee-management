@@ -7,26 +7,23 @@ import 'package:employee_management/shared/text_styles/sizes/app_font_size.dart'
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The five latest joining dates (someone who starts next month included).
+/// The five latest joining dates as the API sends them (someone who starts
+/// next month included).
 class RecentJoinersCard extends StatelessWidget {
   const RecentJoinersCard({super.key, required this.employees});
-
-  static const _shown = 5;
 
   final List<EmployeeModel> employees;
 
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final recent = employees.where((e) => e.joiningDate != null).toList()
-      ..sort((a, b) => b.joiningDate!.compareTo(a.joiningDate!));
 
     return DashboardCard(
       icon: LucideIcons.sparkles,
       title: 'Recent joiners',
       child: Column(
         children: [
-          for (final employee in recent.take(_shown))
+          for (final employee in employees)
             DashboardEmployeeTile(
               employee: employee,
               trailing: Text(

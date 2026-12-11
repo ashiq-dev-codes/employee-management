@@ -2,8 +2,8 @@ import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/enum/employee/employee_filter.dart';
 import 'package:employee_management/core/model/user/user_model.dart';
 import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
-import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_summary/employee_summary_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_dashboard_page.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
 import 'package:employee_management/feature/home/presentation/widget/account_menu.dart';
@@ -16,8 +16,8 @@ import 'package:employee_management/shared/utils/extension/motion_extension.dart
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Signed in: the employee list loaded once and shared by Dashboard and
-/// Employees.
+/// Signed in: the team summary (Dashboard, stat cards, chip counts) and the
+/// Employees list are loaded once here, so switching tabs never reloads.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -25,8 +25,8 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) => sl<EmployeeSummaryCubit>()..getSummary()),
         BlocProvider(create: (_) => sl<EmployeeListCubit>()..getEmployees()),
-        BlocProvider(create: (_) => sl<EmployeeFilterCubit>()),
       ],
       child: const HomeShell(),
     );
@@ -112,7 +112,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _openLongService() {
-    context.read<EmployeeFilterCubit>().setFilter(EmployeeFilter.longService);
+    context.read<EmployeeListCubit>().setFilter(EmployeeFilter.longService);
     _select(HomeDestination.employees);
   }
 }

@@ -1,6 +1,6 @@
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/enum/employee/employee_sort.dart';
-import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/shared/text_styles/app_text.dart';
 import 'package:employee_management/shared/text_styles/sizes/app_font_size.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,7 +13,7 @@ class SortMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final current = context.select((EmployeeFilterCubit c) => c.state.sort);
+    final current = context.select((EmployeeListCubit c) => c.query.sort);
     final showLabel = ResponsiveBreakpoints.valueOf(
       MediaQuery.sizeOf(context).width,
       base: false,
@@ -23,7 +23,7 @@ class SortMenu extends StatelessWidget {
     return PopupMenuButton<EmployeeSort>(
       tooltip: 'Sort: ${current.label}',
       initialValue: current,
-      onSelected: context.read<EmployeeFilterCubit>().setSort,
+      onSelected: context.read<EmployeeListCubit>().setSort,
       itemBuilder: (_) => [
         for (final sort in EmployeeSort.values)
           CheckedPopupMenuItem(

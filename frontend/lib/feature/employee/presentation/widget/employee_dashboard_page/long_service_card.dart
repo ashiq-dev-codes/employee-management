@@ -8,8 +8,8 @@ import 'package:employee_management/shared/theme/highlight_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The highlighted employees (active, more than 5 years), longest service
-/// first, with View all.
+/// Up to five highlighted employees (active, more than 5 years), longest
+/// service first as the API sends them, with View all.
 class LongServiceCard extends StatelessWidget {
   const LongServiceCard({
     super.key,
@@ -17,24 +17,20 @@ class LongServiceCard extends StatelessWidget {
     required this.onViewAll,
   });
 
-  static const _shown = 5;
-
   final List<EmployeeModel> employees;
   final VoidCallback onViewAll;
 
   @override
   Widget build(BuildContext context) {
     final highlight = HighlightColors.of(context);
-    final top = employees.where((e) => e.isHighlighted).toList()
-      ..sort((a, b) => b.yearsOfService.compareTo(a.yearsOfService));
 
     return DashboardCard(
       icon: LucideIcons.award,
       title: 'Long service',
-      action: top.isEmpty
+      action: employees.isEmpty
           ? null
           : TextButton(onPressed: onViewAll, child: const Text('View all')),
-      child: top.isEmpty
+      child: employees.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
@@ -47,7 +43,7 @@ class LongServiceCard extends StatelessWidget {
             )
           : Column(
               children: [
-                for (final employee in top.take(_shown))
+                for (final employee in employees)
                   DashboardEmployeeTile(
                     employee: employee,
                     trailing: Container(

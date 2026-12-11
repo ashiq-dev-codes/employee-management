@@ -6,6 +6,9 @@ namespace Tests\Unit\Modules\Employee;
 
 use App\Modules\Employee\DTO\EmployeeData;
 use App\Modules\Employee\DTO\EmployeeDTO;
+use App\Modules\Employee\DTO\EmployeeListQuery;
+use App\Modules\Employee\Enums\EmployeeFilter;
+use App\Modules\Employee\Enums\EmployeeSort;
 use App\Modules\Employee\Exceptions\EmployeeNotFoundException;
 use App\Modules\Employee\Services\EmployeeService;
 use App\Modules\Employee\Services\EmployeeTenurePolicy;
@@ -37,18 +40,40 @@ final class EmployeeServiceTest extends TestCase
         $this->service = new EmployeeService($this->repository, new EmployeeTenurePolicy);
     }
 
-    public function test_get_all_works_out_service_and_highlight_for_today(): void
+    public function test_a_page_works_out_service_and_highlight_for_today(): void
     {
-        $summary = array_map(
-            fn (EmployeeDTO $dto) => [$dto->employee->user->name, $dto->yearsOfService, $dto->isHighlighted],
-            $this->service->getAll(),
-        );
+        $page = $this->service->paginate(new EmployeeListQuery(perPage: 2));
 
-        $this->assertSame([
-            ['Asha Rao', 7, true],
-            ['Arjun Das', 2, false],
-            ['Ananya Bose', 11, false],
-        ], $summary);
+        $rows = array_map(
+            fn (EmployeeDTO $dto) => [$dto->employee->user->name, $dto->yearsOfService, $dto->isHighlighted],
+            $page->items(),
+        );
+        $this->assertSame([['Asha Rao', 7, true], ['Arjun Das', 2, false]], $rows);
+        $this->assertSame(3, $page->total());
+    }
+
+    public function test_the_repository_filters_with_the_policy_cutoff_for_today(): void
+    {
+        $query = new EmployeeListQuery(filter: EmployeeFilter::LongService);
+
+        $this->service->paginate($query);
+
+        $this->assertSame([['query' => $query, 'cutoff' => '2021-12-11']], $this->repository->queries);
+    }
+
+    public function test_the_summary_counts_with_the_cutoff_and_lists_the_first_five_of_each(): void
+    {
+        $summary = $this->service->summary();
+
+        $this->assertSame([3, 2, 1, 1], [$summary->total, $summary->active, $summary->inactive(), $summary->longService]);
+        $this->assertSame([['name' => 'Engineering', 'total' => 3, 'longService' => 1]], $summary->departments);
+        $this->assertSame(['2021-12-11', '2021-12-11'], $this->repository->countCutoffs);
+        $this->assertSame(
+            [[EmployeeFilter::LongService, EmployeeSort::LongestService, 5], [EmployeeFilter::All, EmployeeSort::Newest, 5]],
+            array_map(fn (array $q) => [$q['query']->filter, $q['query']->sort, $q['query']->perPage], $this->repository->queries),
+        );
+        $this->assertCount(3, $summary->recentJoiners);
+        $this->assertContainsOnlyInstancesOf(EmployeeDTO::class, $summary->longServiceEmployees);
     }
 
     public function test_get_by_id_returns_that_employee(): void

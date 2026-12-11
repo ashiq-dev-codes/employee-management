@@ -19,6 +19,13 @@ final class AuthController
 {
     public function __construct(private readonly AuthServiceInterface $service) {}
 
+    /**
+     * Sign in
+     *
+     * Admins only; 5 attempts a minute per email + IP.
+     *
+     * @unauthenticated
+     */
     public function login(LoginRequest $request): JsonResponse
     {
         return ApiResponse::success(
@@ -30,11 +37,13 @@ final class AuthController
         );
     }
 
+    /** The signed-in admin */
     public function me(Request $request): JsonResponse
     {
         return ApiResponse::success(new UserResource($request->user()), 'User retrieved successfully.');
     }
 
+    /** Sign out (revokes this token) */
     public function logout(Request $request): JsonResponse
     {
         $this->service->logout($request->user());

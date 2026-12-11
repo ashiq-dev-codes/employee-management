@@ -7,9 +7,14 @@ namespace App\Modules\Employee\Repositories;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Employee\DTO\EmployeeData;
+use App\Modules\Employee\DTO\EmployeeListQuery;
+use App\Modules\Employee\Enums\EmployeeFilter;
+use App\Modules\Employee\Enums\EmployeeSort;
 use App\Modules\Employee\Models\Employee;
 use App\Modules\Employee\Repositories\Contracts\EmployeeRepositoryInterface;
-use Illuminate\Database\Eloquent\Collection;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -25,15 +30,63 @@ final class EmployeeRepository implements EmployeeRepositoryInterface
         private readonly User $users,
     ) {}
 
-    public function findAll(): Collection
+    public function paginate(EmployeeListQuery $query, CarbonImmutable $highlightCutoff): LengthAwarePaginator
     {
-        return $this->model->newQuery()
+        $builder = $this->model->newQuery()
             ->select('employees.*')
             ->join('users', 'users.id', '=', 'employees.user_id')
-            ->orderBy('users.name')
-            ->orderBy('employees.id')
-            ->with('user')
-            ->get();
+            ->with('user');
+
+        if ($query->search !== null) {
+            $this->whereMatches($builder, $query->search);
+        }
+
+        match ($query->filter) {
+            EmployeeFilter::All => null,
+            EmployeeFilter::LongService => $this->whereLongService($builder, $highlightCutoff),
+            EmployeeFilter::Active => $builder->where('employees.is_active', true),
+            EmployeeFilter::Inactive => $builder->where('employees.is_active', false),
+        };
+
+        match ($query->sort) {
+            EmployeeSort::Name => null,
+            EmployeeSort::LongestService => $builder->orderBy('employees.joining_date'),
+            EmployeeSort::Newest => $builder->orderByDesc('employees.joining_date'),
+        };
+
+        // Name, then id: a stable order, so no employee shows on two pages.
+        return $builder->orderBy('users.name')->orderBy('employees.id')
+            ->paginate($query->perPage, ['employees.*'], 'page', $query->page);
+    }
+
+    public function counts(CarbonImmutable $highlightCutoff): array
+    {
+        return [
+            'total' => $this->model->newQuery()->count(),
+            'active' => $this->model->newQuery()->where('is_active', true)->count(),
+            'longService' => $this->whereLongService($this->model->newQuery(), $highlightCutoff)->count(),
+        ];
+    }
+
+    public function departmentCounts(CarbonImmutable $highlightCutoff): array
+    {
+        $longService = $this->whereLongService($this->model->newQuery(), $highlightCutoff)
+            ->select('department', DB::raw('count(*) as total'))
+            ->groupBy('department')
+            ->pluck('total', 'department');
+
+        return $this->model->newQuery()
+            ->select('department', DB::raw('count(*) as total'))
+            ->groupBy('department')
+            ->orderByDesc('total')
+            ->orderBy('department')
+            ->get()
+            ->map(fn (Employee $row): array => [
+                'name' => $row->department,
+                'total' => (int) $row->getAttribute('total'),
+                'longService' => (int) ($longService[$row->department] ?? 0),
+            ])
+            ->all();
     }
 
     public function findById(int $id): ?Employee
@@ -71,6 +124,31 @@ final class EmployeeRepository implements EmployeeRepositoryInterface
     public function delete(Employee $employee): void
     {
         $employee->user->delete();
+    }
+
+    /** @param  Builder<Employee>  $builder */
+    private function whereMatches(Builder $builder, string $search): void
+    {
+        $term = "%{$search}%";
+
+        $builder->where(fn (Builder $q) => $q
+            ->whereLike('users.name', $term)
+            ->orWhereLike('users.email', $term)
+            ->orWhereLike('employees.designation', $term)
+            ->orWhereLike('employees.department', $term)
+            ->orWhereLike('employees.employee_code', $term));
+    }
+
+    /**
+     * The tenure rule as a query: active and joined before the policy's cutoff.
+     *
+     * @param  Builder<Employee>  $builder
+     * @return Builder<Employee>
+     */
+    private function whereLongService(Builder $builder, CarbonImmutable $highlightCutoff): Builder
+    {
+        return $builder->where('employees.is_active', true)
+            ->whereDate('employees.joining_date', '<', $highlightCutoff->toDateString());
     }
 
     /** @return array{name: string, email: string} */

@@ -127,12 +127,23 @@ Revokes the token used for this request. `200`, message "Signed out successfully
 
 ### `GET /api/employees`
 
-Returns all employees, sorted by `name` ascending.
+One page of employees. Search, filter and sort happen on the server, so they always cover everyone, not only the pages the app has loaded.
+
+| Query | Default | Allowed |
+| --- | --- | --- |
+| `page` | `1` | a whole number ≥ 1 (past the last page: an empty `data`) |
+| `per_page` | `20` | 1–100 |
+| `search` | none | up to 100 characters; matches name, email, designation, department or employee code (case-insensitive) |
+| `filter` | `all` | `all` · `long_service` (the section 2 rule) · `active` · `inactive` |
+| `sort` | `name` | `name` (A–Z) · `longest_service` (earliest joining date first) · `newest` (latest first); ties by name |
+
+A bad value → `422` with the field error ("Choose a valid filter.", "per_page must be between 1 and 100.", …).
 
 ```json
 {
   "status": true,
   "message": "Employees retrieved successfully.",
+  "meta": { "current_page": 1, "per_page": 20, "total": 134, "last_page": 7 },
   "data": [
     {
       "id": 1,
@@ -152,6 +163,22 @@ Returns all employees, sorted by `name` ascending.
 
 - `years_of_service`: whole completed years (integer, `0` for a future date).
 - `is_highlighted`: the rule in section 2.
+- `meta` sits next to `data` only on paged lists; `data` stays a list.
+
+### `GET /api/employees/summary`
+
+Everything the Dashboard and the filter chips need, in one request, for all employees. `200`, message "Summary retrieved successfully.":
+
+```json
+{
+  "total": 134, "active": 120, "inactive": 14, "long_service": 31,
+  "departments": [{ "name": "Engineering", "total": 52, "long_service": 12 }],
+  "long_service_employees": [ /* up to 5 employees, longest service first */ ],
+  "recent_joiners": [ /* up to 5 employees, latest joining date first */ ]
+}
+```
+
+`long_service` counts the section 2 rule; departments are sorted by head count, then name. The employees use the shape above.
 
 ### `GET /api/employees/{id}`
 
@@ -188,6 +215,10 @@ Deletes the employee **and its user**. `200`, message "Employee deleted successf
 | `is_active` | required, boolean | "Choose whether the employee is active." |
 
 Text is trimmed and `email` lower-cased before it is checked and saved. Other fields in the body are ignored.
+
+### API docs (Swagger / OpenAPI)
+
+Generated from the code by **Scramble** (routes, Form Request rules, Resources), so they can't drift from the API: an interactive page at `/docs/api` (try any endpoint with a Bearer token) and the OpenAPI 3.1 file at `/docs/api.json`. Open in local development only (`APP_ENV=local`); closed in production.
 
 ### Rate limits
 
@@ -238,9 +269,11 @@ The brand mark scales and fades in with the app name, then a slim progress bar w
 | **600–1199 px** | A navigation rail (icons + labels) with the same destinations; Theme and account at the rail's foot |
 | **< 600 px** | **Mobile style:** app bar (page title, Theme, account menu with Sign out), **bottom navigation bar** (Dashboard, Employees), a floating **Add** button on Employees |
 
-Switching destinations cross-fades the page. Both pages share one loaded employee list (one request), refreshed by pull to refresh or the Refresh button.
+Switching destinations cross-fades the page. Both pages share one summary (one request) and Employees keeps its loaded pages when you switch away and back; both refresh with pull to refresh or the Refresh button.
 
 ### Dashboard page
+
+Everything comes from `GET /api/employees/summary`.
 
 - A greeting ("Good morning, Admin") and today's date.
 - **Stat cards:** Total, Active ("% of team"), Long service ("% of active"), Inactive. Counts count up.
@@ -254,7 +287,9 @@ Switching destinations cross-fades the page. Both pages share one loaded employe
 Everything v1 had, now with management:
 
 - **Header:** title, Sort menu (Name A–Z · Longest service · Newest first), Refresh, and **Add employee** (a button on wide screens, the floating button on phones).
-- **Overview, pinned toolbar** (search by name, designation or department; filter chips with counts: All · Long service · Active · Inactive), **results line** with the legend.
+- **Overview, pinned toolbar** (search by name, email, designation, department or code; filter chips with counts from the summary: All · Long service · Active · Inactive), **results line** ("Showing 20 of 134") with the legend.
+- **Server-side, paged:** changing search (after a 350 ms pause in typing), a chip or the sort asks the API for page 1 again; the toolbar stays and only the list shows the skeleton. An older answer that arrives late is ignored.
+- **Infinite scroll:** 20 at a time; the next page loads as the end of the list comes into view, with a small spinner row. If it fails, the row says why with **Retry** and the loaded employees stay. After the last page: "That's everyone." No duplicates if the data changed in between.
 - **The list:** a table when the content area is ≥ 1024 px (Employee · Role · Joined · Service · Status · actions), compact rows below it (two columns from 768 px). Table rows have a **⋮ menu** (Edit, Delete).
 - **Highlighted employee:** green tint, a green accent bar on the leading edge **and** a "5+ yrs" badge with an icon, so the meaning isn't carried by colour alone.
 - **Details:** tapping an employee opens a bottom sheet on phones, a dialog on wide screens (as v1), with **Edit** and **Delete** buttons.
@@ -290,7 +325,8 @@ System (the default: follows the device's light or dark setting, live) · Light 
   | Anything else | warning | Something went wrong. Please try again. |
 
   Raw exception text is never shown. A failed **refresh**, save or delete keeps the screen as it was and shows the message in a snackbar (a save failure in the form itself).
-- *Refreshing:* the list stays on screen; the Refresh button (or the pull indicator) spins for at least 0.6 s, so even a fast answer is seen, then a snackbar says "Employee list updated." (or why it failed).
+- *After add, edit or delete:* an edited employee is replaced in place, a deleted one is removed (the total drops by one), an added one appears after the list reloads page 1; the summary reloads quietly in the background.
+- *Refreshing:* reloads page 1 and the summary; the list stays on screen; the Refresh button (or the pull indicator) spins for at least 0.6 s, so even a fast answer is seen, then a snackbar says "Employee list updated." (or why it failed).
 - *Empty:* "No employees yet" ("Add your first employee to get started.") with **Add employee**; or "No matches" naming the search ("Nothing matches "xyz" in Inactive.") with **Clear filters**.
 
 ### Responsive, motion, accessibility
@@ -335,12 +371,12 @@ API-only Laravel with **self-contained modules**: everything a feature owns live
 
 | Folder | Classes |
 | --- | --- |
-| `Controllers/` | `EmployeeController` (`index`, `show`, `store`, `update`, `destroy`): one line each |
-| `Requests/` | `StoreEmployeeRequest`, `UpdateEmployeeRequest` (the section 4 table; shared rules in one place) |
-| `Services/` | `EmployeeService` (builds DTOs for today, add / edit / delete), `EmployeeTenurePolicy` (the section 2 rule), both behind interfaces |
+| `Controllers/` | `EmployeeController` (`index`, `summary`, `show`, `store`, `update`, `destroy`): one line each |
+| `Requests/` | `ListEmployeesRequest` (page, per_page, search, filter, sort), `StoreEmployeeRequest`, `UpdateEmployeeRequest` (the section 4 table; shared rules in one place) |
+| `Services/` | `EmployeeService` (pages, summary, add / edit / delete; DTOs for today), `EmployeeTenurePolicy` (the section 2 rule and its cutoff date, which the repository filters on), both behind interfaces |
 | `Repositories/` | `EmployeeRepository` (queries; writes employee + user in one transaction) behind its interface |
-| `Models/`, `DTO/` | `Employee` (Eloquent, `belongsTo` user), `EmployeeData` (validated input), `EmployeeDTO` (model + years + highlight) |
-| `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeNotFoundException` |
+| `Models/`, `DTO/`, `Enums/` | `Employee` (Eloquent, `belongsTo` user), `EmployeeData` (validated input), `EmployeeListQuery` (validated list query), `EmployeeDTO` (model + years + highlight), `EmployeePageDTO`, `EmployeeSummaryDTO`; `EmployeeFilter`, `EmployeeSort` |
+| `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeSummaryResource`, `EmployeeNotFoundException` |
 | `Database/` | migrations (incl. moving v1 names and emails into `users`), `EmployeeFactory`, `EmployeeSeeder` |
 | `Routes/`, `Providers/` | `api.php` (`auth:sanctum`, `admin`, `throttle:employees`), `EmployeeServiceProvider` |
 
@@ -370,7 +406,10 @@ Backend, API tests (HTTP):
 
 - [x] Auth: login returns a token, `expires_at` and the user; unknown email and wrong password give the **same** `422`; an employee (even with a password) gets `403`; a user without a password can't sign in; attempt 6 in a minute gets `429`; `me` returns the user; `logout` revokes the token (then `me` is `401`); no token, a bad token and an expired token get the `401` envelope.
 - [x] Access: every employee endpoint is `401` without a token and `403` with an employee's token.
-- [x] List and show: `200` in the envelope, all employees sorted by name, exact JSON keys of section 4 (time frozen); `404` envelope for an unknown id; unknown routes and wrong methods use the envelope.
+- [x] List and show: `200` in the envelope, exact JSON keys of section 4 (time frozen); `404` envelope for an unknown id; unknown routes and wrong methods use the envelope.
+- [ ] Paging: `meta` and page sizes (default 20, `per_page`, past the last page empty); `search` across name, email, designation, department and code; each `filter` (long service by the section 2 rule, incl. inactive and exactly-5-year employees left out); each `sort` with name ties; a bad `page`, `per_page`, `filter` or `sort` gives its `422`.
+- [ ] Summary: the counts, departments (with long service) in order, the five longest-serving and five newest; an empty company gives zeros and empty lists.
+- [ ] API docs: `/docs/api.json` is served in local and lists every endpoint.
 - [x] Create: `201`, generated `employee_code`, a user with role `employee` and no password, highlight computed; every validation rule in section 4 gives its `422` field error (incl. a duplicate email, also an admin's).
 - [x] Update: both tables change; keeping your own email is allowed, taking another user's is not; unknown id `404`.
 - [x] Delete: the employee and its user are gone; unknown id `404`.
@@ -387,12 +426,13 @@ Flutter, unit tests (logic and API):
 - [x] Envelope and errors: `data` is read from a success body, any other shape is an error; every error cause in the States table gives its message; `422` field errors are read per field.
 - [x] Auth: no saved token → Login; saved token + `me` `200` → Home; `me` `401` → token deleted, Login with the expired message; server unreachable → Splash with Retry, token kept; sign in saves the token and its header is sent; sign out deletes it; a `401` on any later request → Login.
 - [x] Login form: empty and malformed email, empty password; server `422` under the email field; `403` banner; spinner while signing in.
-- [x] Employee list cubit: load, refresh, failure, and in-place add / edit / delete from the server's answer.
+- [ ] Employee list cubit: first page, load more (appends, stops after the last page, ignores a second call while loading, a failure keeps the list and offers Retry), filter / search / sort ask for page 1 with the query, a late older answer is ignored, refresh, edit in place, delete drops the row and the total, add reloads.
+- [ ] Summary cubit and the API calls: query parameters sent, `meta` and summary read.
 - [x] Employee form: client validation; `422` errors under the right fields; add and edit send the right body; discard-changes prompt.
 - [x] Delete: confirmation, then the row is gone; a failure keeps the row and explains why.
 - [x] Shell: bottom bar on a phone, rail on a tablet, sidebar on a desktop; switching destinations; Sign out.
-- [x] Dashboard: stat counts, department bars and long-service list from a sample list; View all opens Employees on Long service.
-- [x] Widget: highlighted vs not; filters, search, sort, details, empty, no matches; theme menu.
+- [ ] Dashboard: stat counts, department bars and long-service list from a sample summary; View all opens Employees on Long service.
+- [ ] Widget: highlighted vs not; filters, search, sort send the query; scrolling to the end loads the next page, a failed page shows Retry, the last page shows "That's everyone."; details, empty, no matches; theme menu.
 - [x] 200% text fits, without overflow, on Login, Dashboard, Employees, the form and the details at phone, tablet and desktop widths.
 
 Automated (end-to-end): the Flutter app on macOS against `php artisan serve` with its own SQLite file, migrated and seeded fresh for every run, so nothing touches the development database:
@@ -406,7 +446,6 @@ Automated (end-to-end): the Flutter app on macOS against `php artisan serve` wit
 
 - Password reset, and managing admins in the app (admins are created by the seeder; more can be added with `php artisan tinker`).
 - Employees signing in (an employee self-service app): the data model is ready for it (section 3).
-- Server-side pagination, search and filters (right for tens of employees; they move to the API with thousands).
 - Audit log, photos, departments as their own table, deployment.
 
 Listed in the README as "What I'd add next".

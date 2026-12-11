@@ -5,13 +5,24 @@ declare(strict_types=1);
 namespace App\Modules\Employee\Repositories\Contracts;
 
 use App\Modules\Employee\DTO\EmployeeData;
+use App\Modules\Employee\DTO\EmployeeListQuery;
 use App\Modules\Employee\Models\Employee;
-use Illuminate\Database\Eloquent\Collection;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
+/**
+ * Employee queries. $highlightCutoff comes from the tenure policy: active employees who joined before it are long service.
+ */
 interface EmployeeRepositoryInterface
 {
-    /** @return Collection<int, Employee> with their users, sorted by name */
-    public function findAll(): Collection;
+    /** @return LengthAwarePaginator<int, Employee> one page matching the query, with their users */
+    public function paginate(EmployeeListQuery $query, CarbonImmutable $highlightCutoff): LengthAwarePaginator;
+
+    /** @return array{total: int, active: int, longService: int} */
+    public function counts(CarbonImmutable $highlightCutoff): array;
+
+    /** @return list<array{name: string, total: int, longService: int}> by head count, then name */
+    public function departmentCounts(CarbonImmutable $highlightCutoff): array;
 
     public function findById(int $id): ?Employee;
 

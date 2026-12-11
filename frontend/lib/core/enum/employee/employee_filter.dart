@@ -1,20 +1,12 @@
-import 'package:employee_management/core/model/employee/employee_model.dart';
-
-/// The filter chips above the employee list.
+/// The filter chips above the employee list; [apiValue] is the API's `filter`.
 enum EmployeeFilter {
-  all('All'),
-  longService('Long service'),
-  active('Active'),
-  inactive('Inactive');
+  all('All', 'all'),
+  longService('Long service', 'long_service'),
+  active('Active', 'active'),
+  inactive('Inactive', 'inactive');
 
-  const EmployeeFilter(this.label);
+  const EmployeeFilter(this.label, this.apiValue);
 
   final String label;
-
-  bool matches(EmployeeModel employee) => switch (this) {
-    EmployeeFilter.all => true,
-    EmployeeFilter.longService => employee.isHighlighted,
-    EmployeeFilter.active => employee.isActive,
-    EmployeeFilter.inactive => !employee.isActive,
-  };
+  final String apiValue;
 }

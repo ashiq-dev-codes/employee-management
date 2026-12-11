@@ -6,15 +6,20 @@ namespace App\Modules\Employee\Services;
 
 use App\Modules\Employee\DTO\EmployeeData;
 use App\Modules\Employee\DTO\EmployeeDTO;
+use App\Modules\Employee\DTO\EmployeeListQuery;
+use App\Modules\Employee\DTO\EmployeeSummaryDTO;
+use App\Modules\Employee\Enums\EmployeeFilter;
+use App\Modules\Employee\Enums\EmployeeSort;
 use App\Modules\Employee\Exceptions\EmployeeNotFoundException;
 use App\Modules\Employee\Models\Employee;
 use App\Modules\Employee\Repositories\Contracts\EmployeeRepositoryInterface;
 use App\Modules\Employee\Services\Contracts\EmployeeServiceInterface;
 use App\Modules\Employee\Services\Contracts\EmployeeTenurePolicyInterface;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
- * Employee business logic: loads, adds, edits and deletes employees, and adds service years and the highlight for today.
+ * Employee business logic: pages, the summary, add / edit / delete, with service years and the highlight for today.
  */
 final class EmployeeService implements EmployeeServiceInterface
 {
@@ -23,13 +28,28 @@ final class EmployeeService implements EmployeeServiceInterface
         private readonly EmployeeTenurePolicyInterface $tenurePolicy,
     ) {}
 
-    public function getAll(): array
+    public function paginate(EmployeeListQuery $query): LengthAwarePaginator
     {
         $today = CarbonImmutable::now();
 
-        return $this->repository->findAll()
-            ->map(fn (Employee $employee) => $this->toDTO($employee, $today))
-            ->all();
+        return $this->repository
+            ->paginate($query, $this->tenurePolicy->highlightCutoff($today))
+            ->through(fn (Employee $employee) => $this->toDTO($employee, $today));
+    }
+
+    public function summary(): EmployeeSummaryDTO
+    {
+        $cutoff = $this->tenurePolicy->highlightCutoff(CarbonImmutable::now());
+        $counts = $this->repository->counts($cutoff);
+
+        return new EmployeeSummaryDTO(
+            total: $counts['total'],
+            active: $counts['active'],
+            longService: $counts['longService'],
+            departments: $this->repository->departmentCounts($cutoff),
+            longServiceEmployees: $this->firstFive(EmployeeFilter::LongService, EmployeeSort::LongestService),
+            recentJoiners: $this->firstFive(EmployeeFilter::All, EmployeeSort::Newest),
+        );
     }
 
     public function getById(int $id): EmployeeDTO
@@ -50,6 +70,12 @@ final class EmployeeService implements EmployeeServiceInterface
     public function delete(int $id): void
     {
         $this->repository->delete($this->findOrFail($id));
+    }
+
+    /** @return list<EmployeeDTO> */
+    private function firstFive(EmployeeFilter $filter, EmployeeSort $sort): array
+    {
+        return array_values($this->paginate(new EmployeeListQuery(filter: $filter, sort: $sort, perPage: 5))->items());
     }
 
     private function findOrFail(int $id): Employee

@@ -1,4 +1,4 @@
-import 'package:employee_management/core/model/employee/employee_model.dart';
+import 'package:employee_management/core/model/employee/employee_summary_model.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_dashboard_page/dashboard_card.dart';
 import 'package:employee_management/shared/constant/constants.dart';
 import 'package:employee_management/shared/text_styles/app_text.dart';
@@ -8,42 +8,32 @@ import 'package:employee_management/shared/utils/extension/motion_extension.dart
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One bar per department, biggest first. The green part of a bar is its
-/// long-service employees (from the API's `is_highlighted`).
+/// One bar per department, biggest first (the server's order). The green part
+/// of a bar is its long-service employees, counted by the API.
 class DepartmentCard extends StatelessWidget {
-  const DepartmentCard({super.key, required this.employees});
+  const DepartmentCard({super.key, required this.departments});
 
-  final List<EmployeeModel> employees;
+  final List<DepartmentCountModel> departments;
 
   @override
   Widget build(BuildContext context) {
-    final groups = <String, ({int total, int highlighted})>{};
-    for (final e in employees) {
-      final name = (e.department?.trim().isNotEmpty ?? false)
-          ? e.department!.trim()
-          : 'No department';
-      final g = groups[name] ?? (total: 0, highlighted: 0);
-      groups[name] = (
-        total: g.total + 1,
-        highlighted: g.highlighted + (e.isHighlighted ? 1 : 0),
-      );
-    }
-    final rows = groups.entries.toList()
-      ..sort((a, b) => b.value.total.compareTo(a.value.total));
-    final most = rows.isEmpty ? 1 : rows.first.value.total;
+    final most = departments.fold(
+      1,
+      (most, d) => d.total > most ? d.total : most,
+    );
 
     return DashboardCard(
       icon: LucideIcons.building2,
       title: 'Departments',
-      child: rows.isEmpty
+      child: departments.isEmpty
           ? const _Empty()
           : Column(
               children: [
-                for (final MapEntry(key: name, :value) in rows)
+                for (final department in departments)
                   _DepartmentBar(
-                    name: name,
-                    total: value.total,
-                    highlighted: value.highlighted,
+                    name: department.name ?? 'No department',
+                    total: department.total,
+                    highlighted: department.longService,
                     most: most,
                   ),
               ],

@@ -1,6 +1,7 @@
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/enum/employee/employee_filter.dart';
-import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
+import 'package:employee_management/core/model/employee/employee_summary_model.dart';
+import 'package:employee_management/feature/employee/domain/param/employee_query_param.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/shared/constant/constants.dart';
 import 'package:employee_management/shared/text_styles/app_text.dart';
@@ -9,18 +10,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Search by name, designation or department, and filter chips with counts.
+/// Search (by name, email, role, department or code) and filter chips with
+/// the summary's counts; both ask the server through [EmployeeListCubit].
 /// Side by side on wide screens; on phones the chips scroll sideways, edge to edge, under the search.
 class FilterBar extends StatefulWidget {
   const FilterBar({
     super.key,
-    required this.list,
-    required this.filter,
+    required this.query,
+    required this.summary,
     required this.gutter,
   });
 
-  final EmployeeListSuccess list;
-  final EmployeeFilterState filter;
+  final EmployeeQueryParam query;
+
+  /// The chip counts; none until the summary has loaded.
+  final EmployeeSummaryModel? summary;
 
   /// The page's side margin; the bar pads itself so the chips can scroll under it.
   final double gutter;
@@ -30,14 +34,16 @@ class FilterBar extends StatefulWidget {
 }
 
 class _FilterBarState extends State<FilterBar> {
-  late final _controller = TextEditingController(text: widget.filter.query);
+  late final _controller = TextEditingController(text: widget.query.search);
 
   @override
   void didUpdateWidget(FilterBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // "Clear filters" empties the query in the cubit; keep the field in step.
-    if (widget.filter.query != _controller.text) {
-      _controller.text = widget.filter.query;
+    // "Clear filters" empties the search in the cubit; keep the field in step
+    // (but leave a trailing space the user is still typing).
+    if (widget.query.search != oldWidget.query.search &&
+        widget.query.search != _controller.text.trim()) {
+      _controller.text = widget.query.search;
     }
   }
 
@@ -49,14 +55,14 @@ class _FilterBarState extends State<FilterBar> {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<EmployeeFilterCubit>();
+    final cubit = context.read<EmployeeListCubit>();
 
     final search = TextField(
       controller: _controller,
       onChanged: cubit.search,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: 'Search name, role or department',
+        hintText: 'Search name, email, role or department',
         prefixIcon: const Icon(LucideIcons.search, size: 20),
         suffixIcon: ListenableBuilder(
           listenable: _controller,
@@ -78,8 +84,8 @@ class _FilterBarState extends State<FilterBar> {
       for (final filter in EmployeeFilter.values)
         _FilterChip(
           filter: filter,
-          count: widget.list.countFor(filter),
-          selected: widget.filter.filter == filter,
+          count: widget.summary?.countFor(filter),
+          selected: widget.query.filter == filter,
           onSelected: () => cubit.setFilter(filter),
         ),
     ];
@@ -123,7 +129,7 @@ class _FilterChip extends StatelessWidget {
   });
 
   final EmployeeFilter filter;
-  final int count;
+  final int? count;
   final bool selected;
   final VoidCallback onSelected;
 
@@ -132,7 +138,7 @@ class _FilterChip extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Semantics(
-      label: '${filter.label}, $count',
+      label: count == null ? filter.label : '${filter.label}, $count',
       child: ChoiceChip(
         selected: selected,
         onSelected: (_) => onSelected(),
@@ -145,20 +151,24 @@ class _FilterChip extends StatelessWidget {
             spacing: 8,
             children: [
               Text(filter.label),
-              AnimatedContainer(
-                duration: kDurationFast,
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? colors.onSecondaryContainer.withValues(alpha: 0.12)
-                      : colors.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(999),
+              if (count != null)
+                AnimatedContainer(
+                  duration: kDurationFast,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? colors.onSecondaryContainer.withValues(alpha: 0.12)
+                        : colors.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: AppText.semiBold.textStyle(size: AppFontSize.s12),
+                  ),
                 ),
-                child: Text(
-                  '$count',
-                  style: AppText.semiBold.textStyle(size: AppFontSize.s12),
-                ),
-              ),
             ],
           ),
         ),

@@ -10,6 +10,7 @@ Route::prefix('api/employees')
     ->group(function () {
         Route::get('/', [EmployeeController::class, 'index']);
         Route::post('/', [EmployeeController::class, 'store']);
+        Route::get('/summary', [EmployeeController::class, 'summary']);
         Route::get('/{id}', [EmployeeController::class, 'show'])->whereNumber('id');
         Route::put('/{id}', [EmployeeController::class, 'update'])->whereNumber('id');
         Route::delete('/{id}', [EmployeeController::class, 'destroy'])->whereNumber('id');

@@ -1,5 +1,5 @@
 import 'package:corextra/corextra.dart';
-import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_summary/employee_summary_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_dashboard_page/dashboard_content.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_dashboard_page/dashboard_skeleton.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/refresh_button.dart';
@@ -11,7 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The team at a glance: counts, departments, long service and recent
-/// joiners, all from the one loaded list (no extra request).
+/// joiners, all from the one summary request.
 class EmployeeDashboardPage extends StatelessWidget {
   const EmployeeDashboardPage({
     super.key,
@@ -37,21 +37,21 @@ class EmployeeDashboardPage extends StatelessWidget {
       body: SafeArea(
         top: false,
         bottom: false,
-        child: BlocBuilder<EmployeeListCubit, EmployeeListState>(
+        child: BlocBuilder<EmployeeSummaryCubit, EmployeeSummaryState>(
           builder: (context, state) => FadeSlideTransition(
             duration: context.motion(kDurationMedium),
             child: switch (state) {
-              EmployeeListInitial() || EmployeeListLoading() =>
+              EmployeeSummaryInitial() || EmployeeSummaryLoading() =>
                 const DashboardSkeleton(key: ValueKey('loading')),
-              EmployeeListFailure(:final error) => ErrorStateWidget(
+              EmployeeSummaryFailure(:final error) => ErrorStateWidget(
                 key: const ValueKey('error'),
-                title: "Couldn't load employees",
+                title: "Couldn't load the dashboard",
                 error: error,
-                onRetry: context.read<EmployeeListCubit>().getEmployees,
+                onRetry: context.read<EmployeeSummaryCubit>().getSummary,
               ),
-              EmployeeListSuccess() => DashboardContent(
+              EmployeeSummaryLoaded(:final summary) => DashboardContent(
                 key: const ValueKey('content'),
-                list: state,
+                summary: summary,
                 greetingName: greetingName,
                 onViewAllLongService: onViewAllLongService,
               ),

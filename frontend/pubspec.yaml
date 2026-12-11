@@ -1,6 +1,6 @@
 name: employee_management
 description: "Lists every employee and highlights the active ones with more than 5 years of service."
-publish_to: 'none'
+publish_to: "none"
 version: 1.0.0+1
 
 environment:
@@ -9,6 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  device_preview:
+    git:
+      url: https://github.com/JustinCouto/flutter_device_preview.git
+      ref: 6bfb56bd155288928aebf863e7f67b5dc27411cb
+      path: device_preview
 
   corextra: ^1.3.3
   dio: ^5.11.1
@@ -18,6 +23,8 @@ dependencies:
   material_ui: ^1.1.0
   shared_preferences: ^2.5.6
   flutter_secure_storage: ^11.2.0
+  # Pull down to refresh and pull up for the next page, as in zero_40.
+  pull_to_refresh: ^2.0.0
 
 dev_dependencies:
   flutter_test:

@@ -79,6 +79,13 @@ final class EmployeeTenurePolicyTest extends TestCase
         $this->assertTrue($this->policy->isHighlighted($employee, $today));
     }
 
+    public function test_the_cutoff_is_today_minus_5_years_at_midnight_also_on_29_february(): void
+    {
+        $this->assertSame('2021-12-11 00:00:00', $this->policy->highlightCutoff(CarbonImmutable::parse('2026-12-11 15:30'))->toDateTimeString());
+        // 28 Feb 2023 has passed 5 years on 29 Feb 2028; 1 Mar 2023 hasn't yet.
+        $this->assertSame('2023-03-01', $this->policy->highlightCutoff(CarbonImmutable::parse('2028-02-29'))->toDateString());
+    }
+
     private function employee(string $joiningDate, bool $isActive): Employee
     {
         return new Employee(['joining_date' => $joiningDate, 'is_active' => $isActive]);

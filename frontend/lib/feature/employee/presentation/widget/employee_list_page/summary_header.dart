@@ -1,4 +1,4 @@
-import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/core/model/employee/employee_summary_model.dart';
 import 'package:employee_management/shared/constant/constants.dart';
 import 'package:employee_management/shared/text_styles/app_text.dart';
 import 'package:employee_management/shared/text_styles/sizes/app_font_size.dart';
@@ -9,16 +9,16 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Stat cards: total, active and long service, plus inactive when
-/// [includeInactive] (the dashboard). Counted from the API fields. Four cards
+/// [includeInactive] (the dashboard), from the API's summary. Four cards
 /// sit in one row when there is room, otherwise two rows of two.
 class SummaryHeader extends StatelessWidget {
   const SummaryHeader({
     super.key,
-    required this.state,
+    required this.summary,
     this.includeInactive = false,
   });
 
-  final EmployeeListSuccess state;
+  final EmployeeSummaryModel summary;
   final bool includeInactive;
 
   // Below this card width the icon box goes and the number shrinks.
@@ -27,10 +27,10 @@ class SummaryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final total = state.employees.length;
-    final active = state.activeCount;
-    final inactive = total - active;
-    final longService = state.highlightedCount;
+    final total = summary.total;
+    final active = summary.active;
+    final inactive = summary.inactive;
+    final longService = summary.longService;
 
     // Measured here: the equal-height row (IntrinsicHeight) can't hold a LayoutBuilder.
     return LayoutBuilder(

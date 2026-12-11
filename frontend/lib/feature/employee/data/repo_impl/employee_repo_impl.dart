@@ -1,5 +1,8 @@
 import 'package:employee_management/core/model/employee/employee_input.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
+import 'package:employee_management/core/model/employee/employee_page_model.dart';
+import 'package:employee_management/core/model/employee/employee_summary_model.dart';
+import 'package:employee_management/feature/employee/domain/param/employee_query_param.dart';
 import 'package:employee_management/feature/employee/domain/data_source/employee_data_source.dart';
 import 'package:employee_management/feature/employee/domain/repo/employee_repo.dart';
 
@@ -10,9 +13,26 @@ class EmployeeRepoImpl implements EmployeeRepo {
   final EmployeeDataSource remote;
 
   @override
-  Future<List<EmployeeModel>> getEmployees() async {
+  Future<EmployeePageModel> getEmployees({
+    required EmployeeQueryParam param,
+    required int page,
+    required int perPage,
+  }) async {
     try {
-      return await remote.getEmployees();
+      return await remote.getEmployees(
+        param: param,
+        page: page,
+        perPage: perPage,
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  @override
+  Future<EmployeeSummaryModel> getSummary() async {
+    try {
+      return await remote.getSummary();
     } catch (e) {
       rethrow;
     }
