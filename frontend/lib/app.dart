@@ -1,6 +1,6 @@
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/config/config.dart';
-import 'package:employee_management/feature/auth/presentation/cubit/auth/auth_cubit.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
 import 'package:employee_management/feature/auth/presentation/page/login_page.dart';
 import 'package:employee_management/feature/auth/presentation/page/splash_page.dart';
 import 'package:employee_management/feature/home/presentation/page/home_page.dart';
@@ -25,7 +25,8 @@ class App extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => sl<ThemeCubit>()),
-        BlocProvider(create: (_) => sl<AuthCubit>()..restoreSession()),
+        // One for the whole app (see auth_injection); the splash starts it.
+        BlocProvider.value(value: sl<AuthCubit>()),
       ],
       child: BlocBuilder<ThemeCubit, ThemeMode>(
         builder: (context, themeMode) => MaterialApp(
@@ -39,7 +40,7 @@ class App extends StatelessWidget {
             // Signing out (or an expired session) closes any open form,
             // dialog, sheet or snackbar: nothing of the old session stays.
             listenWhen: (previous, current) =>
-                previous is AuthSignedIn && current is! AuthSignedIn,
+                previous is AuthSuccess && current is! AuthSuccess,
             listener: (_, _) {
               _messengerKey.currentState?.clearSnackBars();
               _navigatorKey.currentState?.popUntil((route) => route.isFirst);
@@ -88,13 +89,12 @@ class _AuthGate extends StatelessWidget {
     return FadeSlideTransition(
       duration: context.motion(kDurationMedium),
       child: switch (state) {
-        AuthChecking() ||
-        AuthCheckFailed() => const SplashPage(key: ValueKey('splash')),
-        AuthSignedOut(:final message) => LoginPage(
-          key: const ValueKey('login'),
-          notice: message,
-        ),
-        AuthSignedIn() => const HomePage(key: ValueKey('home')),
+        AuthInitial() ||
+        AuthAutoLoginFailure() => const SplashPage(key: ValueKey('splash')),
+        AuthLoggedOut() ||
+        AuthLoading() ||
+        AuthFailure() => const LoginPage(key: ValueKey('login')),
+        AuthSuccess() => const HomePage(key: ValueKey('home')),
       },
     );
   }

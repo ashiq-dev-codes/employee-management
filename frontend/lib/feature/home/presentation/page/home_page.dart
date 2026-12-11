@@ -1,7 +1,7 @@
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/enum/employee/employee_filter.dart';
 import 'package:employee_management/core/model/user/user_model.dart';
-import 'package:employee_management/feature/auth/presentation/cubit/auth/auth_cubit.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_dashboard_page.dart';
@@ -55,12 +55,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < HomeShell.railWidth;
-    final user = context.select<AuthCubit, UserModel?>(
-      (cubit) => switch (cubit.state) {
-        AuthSignedIn(:final user) => user,
-        _ => null,
-      },
-    );
+    final user = context.select<AuthCubit, UserModel?>((cubit) => cubit.user);
     // On phones the page's own app bar carries Theme and the account.
     final appActions = compact
         ? const [ThemeMenu(), AccountMenu()]

@@ -27,10 +27,10 @@ void main() {
     expect(ErrorHandler.getErrorMessage(error), 'Employee not found.');
   });
 
-  test('an error response without a message gets a generic line', () {
+  test('a server error gets a generic line, never its details', () {
     expect(
       ErrorHandler.getErrorMessage(errorResponse(502, '<html>Bad gateway')),
-      'The server could not complete the request. Please try again.',
+      'Something went wrong on our side. Please try again.',
     );
   });
 
@@ -57,7 +57,7 @@ void main() {
     expect(ErrorHandler.kindOf(error), ErrorKind.offline);
     expect(
       ErrorHandler.getErrorMessage(error),
-      'Check your internet connection and that the server is running, then try again.',
+      'Could not connect to the server. Please check your network.',
     );
   });
 
@@ -70,7 +70,7 @@ void main() {
     expect(ErrorHandler.kindOf(error), ErrorKind.timeout);
     expect(
       ErrorHandler.getErrorMessage(error),
-      'The server is taking too long to answer. Try again in a moment.',
+      'The server took too long to respond. Please try again.',
     );
   });
 

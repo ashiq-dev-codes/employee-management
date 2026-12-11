@@ -35,7 +35,7 @@ Both apps are organised **by feature** (backend modules `Auth` and `Employee`; F
 | Job | Backend (Laravel modules) | Frontend (Flutter, zero_40 structure) |
 | --- | --- | --- |
 | **Presentation:** HTTP or UI only, kept thin | `Controllers/`, `Resources/`, `Routes/` | `presentation/page`, `presentation/widget` |
-| **Business logic** | `Services/` (`AuthService`, `EmployeeService`, `EmployeeTenurePolicy`) | `presentation/cubit` (`AuthCubit`, `LoginCubit`, `EmployeeListCubit`, `EmployeeFormCubit`, …) |
+| **Business logic** | `Services/` (`AuthService`, `EmployeeService`, `EmployeeTenurePolicy`) | `presentation/cubit` (`AuthCubit`, `EmployeeListCubit`, `EmployeeFormCubit`, …) |
 | **Contracts:** what a layer offers, as interfaces | `Repositories/Contracts`, `Services/Contracts` | `domain/repo`, `domain/data_source` (abstract classes) |
 | **Data access:** database or API | `Repositories/` | `data/repo_impl`, `data/data_source_impl` → `api` (Dio) |
 | **Data shapes** | `Models/` (Eloquent), `DTO/`, `Database/` (migration, factory, seeder) | `core/model/` (`EmployeeModel` with corextra's `CorextraJsonModel`), `core/enum/` |

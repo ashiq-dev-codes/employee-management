@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:employee_management/shared/utils/dio/dio_interceptors.dart';
 
 /// Why a request failed, as far as the user needs to know.
 enum ErrorKind {
@@ -11,8 +12,8 @@ enum ErrorKind {
   unknown,
 }
 
-/// Turns any error a cubit catches into a cause and a message that is safe to
-/// show the user. Raw exception text never reaches the screen.
+/// Turns any error a cubit catches into a cause (for the icon) and a message
+/// that is safe to show. Raw exception text never reaches the screen.
 abstract final class ErrorHandler {
   static ErrorKind kindOf(Object error) => switch (error) {
     DioException(
@@ -33,18 +34,11 @@ abstract final class ErrorHandler {
     _ => ErrorKind.unknown,
   };
 
-  static String getErrorMessage(Object error) => switch (kindOf(error)) {
-    ErrorKind.offline => 'Check your internet connection and that the server is running, then try again.',
-    ErrorKind.timeout =>
-      'The server is taking too long to answer. Try again in a moment.',
-    ErrorKind.unauthorized => _serverMessage(error) ?? 'Please sign in again.',
-    ErrorKind.tooManyRequests =>
-      'Too many requests in a short time. Wait a minute, then try again.',
-    ErrorKind.server =>
-      _serverMessage(error) ??
-          'The server could not complete the request. Please try again.',
-    ErrorKind.badData => 'The server sent data the app could not read.',
-    ErrorKind.unknown => 'Something went wrong. Please try again.',
+  /// The message to show: for an API call, the one `AppInterceptor` set.
+  static String getErrorMessage(Object error) => switch (error) {
+    DioException() => error.dioMessage,
+    FormatException() => 'The server sent data the app could not read.',
+    _ => 'Something went wrong. Please try again.',
   };
 
   /// The first message for each field of a `422`, keyed by the API's field
@@ -60,12 +54,5 @@ abstract final class ErrorHandler {
       };
     }
     return const {};
-  }
-
-  // The backend's envelope carries a `message` written for people (spec §4).
-  static String? _serverMessage(Object error) {
-    final data = error is DioException ? error.response?.data : null;
-    final message = data is Map ? data['message'] : null;
-    return message is String && message.isNotEmpty ? message : null;
   }
 }

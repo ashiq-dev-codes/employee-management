@@ -1,38 +1,32 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
+import 'package:employee_management/shared/utils/storage/app_storage.dart';
+import 'package:employee_management/shared/utils/storage/local_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/fake_theme_repo.dart';
+import '../../../../helpers/storage.dart';
 
 void main() {
-  test('starts from the saved choice', () {
-    final repo = FakeThemeRepo(savedMode: ThemeMode.dark);
-    expect(ThemeCubit(repo: repo).state, ThemeMode.dark);
+  setUp(launchStorage);
+
+  test('starts from the saved choice', () async {
+    await launchStorage(preferences: {LocalStorage.themeMode: 'dark'});
+    expect(ThemeCubit().state, ThemeMode.dark);
   });
 
-  final repo = FakeThemeRepo();
   blocTest<ThemeCubit, ThemeMode>(
     'a new choice applies at once and is saved',
-    build: () => ThemeCubit(repo: repo),
+    build: ThemeCubit.new,
     act: (cubit) => cubit.setMode(ThemeMode.dark),
     expect: () => [ThemeMode.dark],
-    verify: (_) => expect(repo.saved, [ThemeMode.dark]),
+    verify: (_) => expect(AppStorage.getThemeMode, ThemeMode.dark),
   );
 
-  final unchanged = FakeThemeRepo();
   blocTest<ThemeCubit, ThemeMode>(
     'picking the current choice does nothing',
-    build: () => ThemeCubit(repo: unchanged),
+    build: ThemeCubit.new,
     act: (cubit) => cubit.setMode(ThemeMode.system),
     expect: () => <ThemeMode>[],
-    verify: (_) => expect(unchanged.saved, isEmpty),
-  );
-
-  blocTest<ThemeCubit, ThemeMode>(
-    'the choice still applies when saving fails',
-    build: () => ThemeCubit(repo: FakeThemeRepo(failSave: true)),
-    act: (cubit) => cubit.setMode(ThemeMode.light),
-    expect: () => [ThemeMode.light],
   );
 }

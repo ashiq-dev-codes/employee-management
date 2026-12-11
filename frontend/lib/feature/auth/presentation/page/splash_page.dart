@@ -1,4 +1,4 @@
-import 'package:employee_management/feature/auth/presentation/cubit/auth/auth_cubit.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
 import 'package:employee_management/shared/constant/constants.dart';
 import 'package:employee_management/shared/text_styles/app_text.dart';
 import 'package:employee_management/shared/text_styles/sizes/app_font_size.dart';
@@ -9,10 +9,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The first screen: the brand while the saved session is checked, or why the
-/// check failed with Retry. No artificial delay.
-class SplashPage extends StatelessWidget {
+/// The first screen: starts the auto-login, shows the brand while it runs, or
+/// why it failed with Retry. No artificial delay.
+class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
+
+  @override
+  State<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<SplashPage> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<AuthCubit>().autoLogin();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +60,7 @@ class SplashPage extends StatelessWidget {
                   AnimatedSwitcher(
                     duration: context.motion(kDurationMedium),
                     child: switch (state) {
-                      AuthCheckFailed(:final error) => _CheckFailed(
+                      AuthAutoLoginFailure(:final error) => _CheckFailed(
                         error: error,
                       ),
                       _ => const _Checking(),
@@ -125,7 +136,7 @@ class _CheckFailed extends StatelessWidget {
         ),
         kHeight16,
         FilledButton.icon(
-          onPressed: context.read<AuthCubit>().restoreSession,
+          onPressed: context.read<AuthCubit>().autoLogin,
           icon: const Icon(LucideIcons.refreshCw, size: 18),
           label: const Text('Retry'),
         ),

@@ -1,7 +1,9 @@
 import 'package:employee_management/app.dart';
-import 'package:employee_management/feature/auth/data/session/auth_session.dart';
+import 'package:employee_management/core/config/config.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
 import 'package:employee_management/injection_container.dart';
+import 'package:employee_management/shared/utils/storage/app_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,7 +23,10 @@ class AppRobot {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    sl<AuthSession>().token = null;
+    // What main() does on a real launch: a fresh AuthCubit, and the token
+    // read back from the device.
+    await sl.resetLazySingleton<AuthCubit>();
+    AppConfig.token = await AppStorage.getToken;
 
     await tester.pumpWidget(App(key: UniqueKey()));
     await tester.pump();

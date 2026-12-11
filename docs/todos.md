@@ -220,6 +220,21 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - Why does the automated run use its own SQLite file, and why `--no-reload` on `artisan serve`?
 - How does the automated test prove the highlight comes from the server and not from Dart?
 
+## Phase 5f — My code style: zero_40 (Flutter), epic_api (backend), corextra everywhere
+
+- [x] 🤖 Compared both apps with zero_40_flutter and epic_api; decisions: token in secure storage behind an `AppStorage` class, theme in `AppStorage`, corextra helpers everywhere they fit, backend kept (it already has epic_api's module shape, including the policy interface)
+- [x] 🤖 Flutter: one `AppInterceptor` (Bearer token, keeps the sign-in token, ends the session on 401/403 via `DioExtras`, every error message), `AppStorage` + `LocalStorage` keys, `AppConfig.token` loaded in `main()`
+- [x] 🤖 Flutter auth in zero_40's shape: one `AuthDataSource`, a pass-through `AuthRepo`, `LogInParam`, one `AuthCubit` (autoLogin from the splash, login, logout); removed `AuthSession`, `AuthInterceptor`, `LoginCubit`, the local data source and the theme repo
+- [x] 🤖 corextra: `FormValidators` (spec §4 wording as `message:`) replaced the app's `Validators`; `isStringEmpty`, `debugLog`, `DioErrorHandler` for no-answer errors
+- [x] 🤖 Tests rewritten for the new pieces; `flutter analyze` clean, 141 Flutter tests green
+- [ ] 🤖 Automated run (`scripts/test.sh e2e`) green after the change
+
+**Explain it back**
+
+- Walk one request through `AppInterceptor`: what happens on the way out, on a sign-in answer, on a 401?
+- Why does a 401 for an *old* token not sign out a newer session?
+- Why is `AuthCubit` a lazy singleton, and who starts the auto-login?
+
 ## Phase 6 — Submit
 
 - [ ] ✍️ Final read of the spec: does the app still match it?

@@ -1,5 +1,5 @@
 import 'package:employee_management/core/model/user/user_model.dart';
-import 'package:employee_management/feature/auth/presentation/cubit/auth/auth_cubit.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
 import 'package:employee_management/shared/text_styles/app_text.dart';
 import 'package:employee_management/shared/text_styles/sizes/app_font_size.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,12 +15,7 @@ class AccountMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.select<AuthCubit, UserModel?>(
-      (cubit) => switch (cubit.state) {
-        AuthSignedIn(:final user) => user,
-        _ => null,
-      },
-    );
+    final user = context.select<AuthCubit, UserModel?>((cubit) => cubit.user);
     if (user == null) return const SizedBox.shrink();
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
@@ -28,7 +23,7 @@ class AccountMenu extends StatelessWidget {
     return PopupMenuButton<bool>(
       tooltip: 'Account: ${user.displayName}',
       position: PopupMenuPosition.under,
-      onSelected: (_) => context.read<AuthCubit>().signOut(),
+      onSelected: (_) => context.read<AuthCubit>().logout(),
       itemBuilder: (_) => [
         PopupMenuItem<bool>(
           enabled: false,

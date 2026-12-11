@@ -300,15 +300,16 @@ System (the default: follows the device's light or dark setting, live) · Light 
 
 **Config:** API base URL from `--dart-define=API_BASE_URL=...`; without it, `http://127.0.0.1:8000/api`, or `http://10.0.2.2:8000/api` on Android (the emulator's address for the host computer).
 
-**Stack and structure:** the zero_40_flutter feature structure, feature-first. `flutter_bloc` (Cubit), `get_it`, `dio`, `corextra` (models, state equality, breakpoints, motion), `lucide_icons_flutter`, `shared_preferences` (theme), `flutter_secure_storage` (token). Full folder tree and rules in [frontend/AGENTS.md](../frontend/AGENTS.md).
+**Stack and structure:** the zero_40_flutter feature structure, feature-first. `flutter_bloc` (Cubit), `get_it`, `dio`, `corextra` (models, state equality, form validators, breakpoints, motion), `lucide_icons_flutter`, `shared_preferences` (theme), `flutter_secure_storage` (token). Full folder tree and rules in [frontend/AGENTS.md](../frontend/AGENTS.md).
 
 ```text
 lib/
 ├── core/model/        # EmployeeModel, UserModel (CorextraJsonModel)
-├── feature/auth/      # token storage, AuthRepo, AuthCubit (app-wide sign-in state), LoginCubit, Splash and Login pages
+├── feature/auth/      # AuthRepo, AuthCubit (auto-login, login, logout), Splash and Login pages
 ├── feature/home/      # the shell: sidebar / rail / bottom bar, account menu
 ├── feature/employee/  # EmployeeRepo (list, add, edit, delete), list + filter + form cubits, Dashboard and Employees pages, form, details
-└── feature/theme/     # ThemeRepo (saved on the device), ThemeCubit, ThemeMenu
+├── feature/theme/     # ThemeCubit (saved through AppStorage), ThemeMenu
+└── shared/utils/      # AppInterceptor (token, session, error messages), AppStorage (token + theme on the device)
 ```
 
 ## 6. Backend structure

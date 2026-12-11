@@ -68,12 +68,12 @@ The app finds the API on its own on Chrome, macOS, the iOS simulator and the And
 
 ```text
 Page ──▶ Cubit ──▶ Repo ──▶ DataSource ──▶ api (Dio) ──▶ Laravel API
-(UI)    (logic,   (interface   (one API      + AuthInterceptor
-         states)   + impl)      call each)     adds the token
+(UI)    (logic,   (interface   (one API      + AppInterceptor
+         states)   + impl)      call each)     token + messages
 ```
 
 - **Which screen shows** is decided by one cubit, `AuthCubit`: Splash while checking → Login when signed out → Home when signed in. There is no router, because the app is only ever in one of those three places.
-- **The token** is saved in the device's secure storage (Keychain on iOS/macOS, Keystore on Android). An interceptor adds it to every request. If the server answers `401`, the token is deleted and Login shows "Your session has expired".
+- **The token** is saved by `AppStorage` in the device's secure storage (Keychain on iOS/macOS, Keystore on Android). One interceptor, `AppInterceptor` (the zero_40 pattern), adds it to every request, keeps it after sign-in and gives every error its message. If the server answers `401`, the token is deleted and Login shows "Your session has expired".
 - **Lists update in place:** after a save, the list takes the employee the server sent back (with its new highlight); after a delete it drops the row. No full reload.
 
 The full walkthrough (start-up, sign-in, saving, errors, layouts): **[docs/how-it-works.md](docs/how-it-works.md)**.
@@ -111,8 +111,8 @@ Each feature has the same three folders:
 | --- | --- |
 | Change how an employee row looks | `lib/feature/employee/presentation/widget/employee_list_page/` |
 | Change the dashboard | `lib/feature/employee/presentation/widget/employee_dashboard_page/` |
-| Change a form check or its message | `lib/shared/utils/validation/validators.dart` |
-| Change an error message | `lib/shared/utils/exception/error_handler.dart` |
+| Change a form check or its message | the form's widget (`login_form.dart`, `employee_form_fields.dart`), built from corextra's `FormValidators` |
+| Change an error message | `lib/shared/utils/dio/dio_interceptors.dart` (API errors), `lib/shared/utils/exception/error_handler.dart` (the rest) |
 | Change colours (incl. the green) | `lib/shared/theme/` |
 | Add a field from the API | `lib/core/model/employee/employee_model.dart` |
 | Change the API address | `--dart-define=API_BASE_URL=…` (see below) |

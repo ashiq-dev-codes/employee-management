@@ -37,30 +37,29 @@ Cubits only know the **abstract** repo, so tests can give them a fake one. `get_
 
 ## Start-up
 
-Files: `main.dart`, `app.dart`, `feature/auth/presentation/cubit/auth/`, `page/splash_page.dart`.
+Files: `main.dart`, `app.dart`, `feature/auth/presentation/cubit/auth_cubit.dart`, `page/splash_page.dart`, `shared/utils/storage/app_storage.dart`.
 
-1. `main()` registers every dependency (and reads the saved theme, so the first frame already has the right colours), then shows `App`.
-2. `App` creates `AuthCubit` and asks it to **restore the session**.
-3. `AuthCubit` reads the saved token from secure storage:
+1. `main()` opens `AppStorage` (so the first frame already has the saved theme), reads the saved token from secure storage into `AppConfig.token`, registers every dependency, then shows `App`.
+2. `App` shows the **Splash**, which asks `AuthCubit` to **auto-login** (as zero_40 does):
    - **No token** → **Login**.
-   - **A token** → it calls `GET /api/auth/me` to check it with the server:
+   - **A token** → `GET /api/auth/me` checks it with the server:
      - `200` → **Home** (the dashboard).
-     - `401` (expired or revoked) → the token is deleted → **Login**, with "Your session has expired. Please sign in again."
+     - `401` (expired or revoked) → `AppInterceptor` forgets the token → **Login**, with "Your session has expired. Please sign in again."
      - **Server unreachable** → the **Splash** stays, with a message and **Retry**. The token is **kept**: being offline doesn't sign you out.
-4. Which of Splash, Login or Home is on screen depends only on `AuthCubit`'s state (`_AuthGate` in `app.dart`). No router is needed.
+3. Which of Splash, Login or Home is on screen depends only on `AuthCubit`'s state (`_AuthGate` in `app.dart`). No router is needed.
 
 ## Signing in
 
-Files: `feature/auth/presentation/page/login_page.dart`, `widget/login_page/login_form.dart`, `cubit/login/`.
+Files: `feature/auth/presentation/page/login_page.dart`, `widget/login_page/login_form.dart`, `cubit/auth_cubit.dart`.
 
-1. The form checks the fields first (empty, bad email) and shows the problem under the field.
-2. **Sign in** → `LoginCubit` → `AuthRepo.signIn()` → `POST /api/auth/login`. The button shows a spinner and the form is locked.
+1. The form checks the fields first with corextra's `FormValidators` (empty, bad email) and shows the problem under the field.
+2. **Sign in** → `AuthCubit.login()` → `AuthRepo.login()` → `POST /api/auth/login` with a `LogInParam`. The button shows a spinner and the form is locked.
 3. The answer:
-   - **Success** → the token is saved in secure storage **and** in memory (`AuthSession`), then `AuthCubit` switches to **Home**.
+   - **Success** → `AppInterceptor` keeps the token from the answer, in secure storage **and** in memory (`AppConfig.token`), then `AuthCubit` switches to **Home**.
    - **Wrong email or password (`422`)** → the server's message appears under the email field.
    - **Not an admin (`403`)** → a banner: "Only admins can use this app."
    - **Offline, too many tries…** → a banner with the reason.
-4. From now on, `AuthInterceptor` adds `Authorization: Bearer <token>` to every request.
+4. From now on, `AppInterceptor` adds `Authorization: Bearer <token>` to every request.
 
 ## Loading employees
 
@@ -95,14 +94,14 @@ Files: `feature/employee/presentation/widget/employee_actions.dart`, `widget/emp
 
 ## When something goes wrong
 
-Files: `shared/utils/exception/error_handler.dart`, `shared/widgets/ui_states/`.
+Files: `shared/utils/dio/dio_interceptors.dart`, `shared/utils/exception/error_handler.dart`, `shared/widgets/ui_states/`.
 
-Every error becomes a plain message and an icon in one place, `ErrorHandler`:
+`AppInterceptor` gives every failed request a plain message (as zero_40's interceptor does); `ErrorHandler` picks the icon and shows that message:
 
 | Cause | What the user sees |
 | --- | --- |
-| No connection / server down | "Check your internet connection and that the server is running, then try again." |
-| Too slow | A timeout message |
+| No connection / server down | "Could not connect to the server. Please check your network." (corextra's `DioErrorHandler`) |
+| Too slow | A timeout message (corextra) |
 | `422` | The server's message under the right field |
 | `429` | Too many requests, with when to try again |
 | `500` | "Something went wrong on our side…" |
@@ -113,7 +112,7 @@ Full-page errors always offer **Retry**; failures that keep the screen (refresh,
 ## Signing out and expired sessions
 
 - **Sign out** (account menu) → `POST /api/auth/logout` → the token is deleted on the server and the device → **Login**. Open dialogs and snackbars are closed. If the server can't be reached, the device still signs out.
-- **Expired or revoked token while using the app:** any request answered with `401` makes `AuthInterceptor` end the session → **Login** with "Your session has expired. Please sign in again."
+- **Expired or revoked token while using the app:** any request answered with `401` (or `403`) makes `AppInterceptor` end the session through `DioExtras.endSession` → **Login** with "Your session has expired. Please sign in again." (or the API's reason). A request that fails late, after a newer sign-in, leaves the new session alone.
 
 ## Layouts, theme and motion
 

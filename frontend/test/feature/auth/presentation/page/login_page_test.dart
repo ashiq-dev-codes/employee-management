@@ -1,18 +1,17 @@
 import 'dart:async';
 
-import 'package:employee_management/feature/auth/presentation/cubit/auth/auth_cubit.dart';
-import 'package:employee_management/feature/auth/presentation/cubit/login/login_cubit.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
 import 'package:employee_management/feature/auth/presentation/page/login_page.dart';
 import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
-import 'package:employee_management/injection_container.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
+import 'package:employee_management/shared/utils/dio/dio_interceptors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/fake_auth_repo.dart';
-import '../../../../helpers/fake_theme_repo.dart';
 import '../../../../helpers/http_errors.dart';
+import '../../../../helpers/storage.dart';
 
 void main() {
   late FakeAuthRepo repo;
@@ -27,16 +26,14 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    sl.registerFactory(() => LoginCubit(repo: repo));
-    addTearDown(sl.reset);
-    auth = AuthCubit(repo: repo);
+    auth = AuthCubit(repo: repo)..emit(AuthLoggedOut(message: notice));
     addTearDown(auth.close);
 
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
           BlocProvider.value(value: auth),
-          BlocProvider(create: (_) => ThemeCubit(repo: FakeThemeRepo())),
+          BlocProvider(create: (_) => ThemeCubit()),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -45,7 +42,7 @@ void main() {
             maxScaleFactor: textScale,
             child: child!,
           ),
-          home: LoginPage(notice: notice),
+          home: const LoginPage(),
         ),
       ),
     );
@@ -69,7 +66,10 @@ void main() {
     settle ? await tester.pumpAndSettle() : await tester.pump();
   }
 
-  setUp(() => repo = FakeAuthRepo());
+  setUp(() async {
+    await launchStorage();
+    repo = FakeAuthRepo();
+  });
 
   testWidgets('checks the fields before calling the server', (tester) async {
     await pumpLogin(tester);
@@ -78,7 +78,7 @@ void main() {
 
     expect(find.text('Enter an email address.'), findsOneWidget);
     expect(find.text('Enter your password.'), findsOneWidget);
-    expect(auth.state, isNot(isA<AuthSignedIn>()));
+    expect(auth.state, isNot(isA<AuthSuccess>()));
   });
 
   // Tests run as a debug build, like `flutter run`.
@@ -91,7 +91,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pump();
 
-    expect(auth.state, AuthSignedIn(user: admin));
+    expect(auth.state, AuthSuccess(user: admin));
   });
 
   testWidgets('signs in and hands the user to the app', (tester) async {
@@ -99,13 +99,13 @@ void main() {
 
     await signIn(tester, 'admin@example.com', 'password', settle: false);
 
-    expect(auth.state, AuthSignedIn(user: admin));
+    expect(auth.state, AuthSuccess(user: admin));
   });
 
   testWidgets('shows a spinner and locks the form while signing in', (
     tester,
   ) async {
-    repo.holdSignIn = Completer<void>();
+    repo.holdLogin = Completer<void>();
     await pumpLogin(tester);
 
     await signIn(tester, 'admin@example.com', 'password', settle: false);
@@ -113,12 +113,12 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     final button = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(button.onPressed, isNull);
-    repo.holdSignIn!.complete();
+    repo.holdLogin!.complete();
     await tester.pump();
   });
 
   testWidgets('wrong credentials show under the email', (tester) async {
-    repo.signInError = httpError(
+    repo.loginError = httpError(
       422,
       errors: {
         'email': ['These credentials do not match our records.'],
@@ -137,7 +137,7 @@ void main() {
   testWidgets('a non-admin gets a banner with the server message', (
     tester,
   ) async {
-    repo.signInError = httpError(403, message: 'Only admins can use this app.');
+    repo.loginError = httpError(403, message: 'Only admins can use this app.');
     await pumpLogin(tester);
 
     await signIn(tester, 'asha@example.com', 'secret');
@@ -148,9 +148,9 @@ void main() {
   testWidgets('says why the user is here after an expired session', (
     tester,
   ) async {
-    await pumpLogin(tester, notice: AuthCubit.sessionExpiredMessage);
+    await pumpLogin(tester, notice: AppInterceptor.sessionExpiredMessage);
 
-    expect(find.text(AuthCubit.sessionExpiredMessage), findsOneWidget);
+    expect(find.text(AppInterceptor.sessionExpiredMessage), findsOneWidget);
   });
 
   testWidgets('wide screens add the brand panel', (tester) async {

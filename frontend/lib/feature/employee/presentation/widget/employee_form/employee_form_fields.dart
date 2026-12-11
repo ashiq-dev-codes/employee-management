@@ -1,7 +1,6 @@
 import 'package:corextra/corextra.dart';
 import 'package:employee_management/core/model/employee/employee_input.dart';
 import 'package:employee_management/shared/constant/constants.dart';
-import 'package:employee_management/shared/utils/validation/validators.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,7 +72,7 @@ class _EmployeeFormFieldsState extends State<EmployeeFormFields> {
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.name],
           onChanged: (_) => _report(),
-          validator: Validators.name,
+          validator: _nameValidator,
           decoration: InputDecoration(
             labelText: 'Full name',
             prefixIcon: const Icon(LucideIcons.userRound, size: 20),
@@ -87,7 +86,7 @@ class _EmployeeFormFieldsState extends State<EmployeeFormFields> {
           autocorrect: false,
           textInputAction: TextInputAction.next,
           onChanged: (_) => _report(),
-          validator: Validators.email,
+          validator: _emailValidator,
           decoration: InputDecoration(
             labelText: 'Work email',
             prefixIcon: const Icon(LucideIcons.mail, size: 20),
@@ -100,7 +99,7 @@ class _EmployeeFormFieldsState extends State<EmployeeFormFields> {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
           onChanged: (_) => _report(),
-          validator: (v) => Validators.text(v, 'Enter a designation.'),
+          validator: _textValidator('Enter a designation.'),
           decoration: InputDecoration(
             labelText: 'Designation',
             hintText: 'e.g. Product Designer',
@@ -228,7 +227,7 @@ class _DepartmentField extends StatelessWidget {
             textInputAction: TextInputAction.next,
             onChanged: onChanged,
             onFieldSubmitted: (_) => onSubmitted(),
-            validator: (v) => Validators.text(v, 'Enter a department.'),
+            validator: _textValidator('Enter a department.'),
             decoration: InputDecoration(
               labelText: 'Department',
               hintText: 'e.g. Engineering',
@@ -239,3 +238,32 @@ class _DepartmentField extends StatelessWidget {
     );
   }
 }
+
+// The spec §4 rules and wording, built from corextra's validators. Lengths
+// count the trimmed text, as the API does.
+const _nameLength = 'The name must be between 2 and 100 characters.';
+
+final Validator _nameValidator = FormValidators.compose([
+  (v) => FormValidators.required(v, message: 'Enter a name.'),
+  (v) => FormValidators.minLength(v?.trim(), 2, message: _nameLength),
+  (v) => FormValidators.maxLength(v?.trim(), 100, message: _nameLength),
+]);
+
+final Validator _emailValidator = FormValidators.compose([
+  (v) => FormValidators.required(v, message: 'Enter an email address.'),
+  (v) => FormValidators.email(v, message: 'Enter a valid email address.'),
+  (v) => FormValidators.maxLength(
+    v?.trim(),
+    255,
+    message: 'Enter a valid email address.',
+  ),
+]);
+
+Validator _textValidator(String emptyMessage) => FormValidators.compose([
+  (v) => FormValidators.required(v, message: emptyMessage),
+  (v) => FormValidators.maxLength(
+    v?.trim(),
+    100,
+    message: 'Use at most 100 characters.',
+  ),
+]);

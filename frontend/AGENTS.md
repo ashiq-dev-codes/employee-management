@@ -16,47 +16,45 @@ Four features: **auth** (splash, login, the token), **home** (the signed-in shel
 - **`flutter_bloc`**: Cubits only, no `Bloc` event classes.
 - **`get_it`** for dependency injection.
 - **`dio`** for HTTP, through the one `api` client in `lib/core/config/dio.dart`.
-- **`corextra`** (my own package): `CorextraJsonModel` for models, `CorextraDataClass` for state equality, responsive breakpoints, `FadeSlideTransition`, `DioErrorHandler`, the network logger and the DevTools overlay. Check it before writing a helper.
+- **`corextra`** (my own package): `CorextraJsonModel` for models, `CorextraDataClass` for state equality, `FormValidators` for every form check (with the spec §4 wording passed as `message:`), `isStringEmpty`, `debugLog`, responsive breakpoints, `FadeSlideTransition`, `DioErrorHandler`, the network logger and the DevTools overlay. Check it before writing a helper.
 - **`lucide_icons_flutter`** for every icon.
 - **`flutter_secure_storage`** for the sign-in token: the platform's secret store (Keychain on iOS/macOS, Keystore-backed on Android, WebCrypto on web), which an app can't get right in 30 lines. On macOS it uses the login keychain (`usesDataProtectionKeychain: false`), so no Keychain entitlement or signing team is needed. The theme stays in `shared_preferences`: it isn't a secret.
 - **`shared_preferences`** (by the Flutter team) to save the theme choice on the device: one API over four different native stores (iOS/macOS settings, Android settings, browser `localStorage`). We use its `SharedPreferencesWithCache`, read once at startup so the first frame already has the right theme.
-- Dev: `flutter_test`, `bloc_test`, `shared_preferences_platform_interface` (an in-memory store for the theme tests).
+- Dev: `flutter_test`, `bloc_test`, `shared_preferences_platform_interface` (an in-memory store for the storage tests).
 - Not used: `device_preview` (3.0.0 doesn't compile for web on this Flutter version, and Chrome is a demo target), `equatable` (corextra's `CorextraDataClass` does the same job), code generation.
 
 ## Layout
 
 ```text
 frontend/lib/
-├── main.dart                     # await initDependencies(), then runApp(App)
+├── main.dart                     # AppStorage.init(), AppConfig.token from storage, initDependencies(), runApp(App)
 ├── app.dart                      # ThemeCubit + AuthCubit + MaterialApp; _AuthGate: Splash / Login / Home; sign-out closes dialogs and snackbars
 ├── injection_container.dart      # `sl` (get_it) + initDependencies(): calls each feature's init<Name>Injection(sl)
 ├── core/
 │   ├── config/
-│   │   ├── config.dart           # AppConfig: API_BASE_URL, DEVTOOLS; the only String.fromEnvironment
-│   │   └── dio.dart              # `api`: the one Dio client (base URL, timeouts, Accept: JSON, logger)
+│   │   ├── config.dart           # AppConfig: API_BASE_URL, DEVTOOLS (the only String.fromEnvironment), token (in memory)
+│   │   └── dio.dart              # `api`: the one Dio client (base URL, timeouts, Accept: JSON, AppInterceptor, logger)
 │   ├── model/
 │   │   ├── employee/employee_model.dart     # EmployeeModel with CorextraJsonModel
 │   │   ├── employee/employee_input.dart     # The add / edit body (value equality = "has the form changed?")
 │   │   └── user/user_model.dart             # UserModel: id, name, email, role
 │   └── enum/employee/            # employee_filter.dart (All · Long service · Active · Inactive), employee_sort.dart
 ├── feature/auth/
-│   ├── auth_injection.dart                          # registers AuthSession (one), adds AuthInterceptor to `api`
-│   ├── domain/data_source/                          # auth_remote_data_source (login, me, logout), auth_local_data_source (token)
-│   ├── domain/repo/auth_repo.dart                   # restoreSession, signIn, signOut, sessionExpired
-│   ├── data/session/auth_session.dart               # the token in memory + an `expired` stream
-│   ├── data/session/auth_interceptor.dart           # sends `Authorization: Bearer`; a 401 for a request with a token → expire()
-│   ├── data/data_source_impl/                       # API calls; flutter_secure_storage (key `auth_token`)
-│   ├── data/repo_impl/auth_repo_impl.dart           # 401 on restore deletes the token; network errors keep it
+│   ├── auth_injection.dart                          # AuthCubit (one for the app), repo, data source
+│   ├── domain/param/log_in_param.dart               # the sign-in body: email, password, device name
+│   ├── domain/data_source/auth_data_source.dart     # login, autoLogin (GET auth/me), logout
+│   ├── domain/repo/auth_repo.dart                   # the same three, for the cubit
+│   ├── data/                                        # their implementations (the repo passes calls through)
 │   └── presentation/
-│       ├── cubit/auth/        # AuthCubit (app-wide): Checking · CheckFailed · SignedOut(message) · SignedIn(user)
-│       ├── cubit/login/       # LoginCubit: Idle · Submitting · Success · Failure (fieldErrors)
-│       ├── page/splash_page.dart, page/login_page.dart
+│       ├── cubit/auth_cubit.dart  # autoLogin, login, logout, sessionEnded; states: Initial · AutoLoginFailure · LoggedOut(message) · Loading · Failure(fieldErrors) · Success(user)
+│       ├── page/splash_page.dart  # starts autoLogin; Retry when it can't reach the server
+│       ├── page/login_page.dart
 │       └── widget/login_page/ # login_form.dart, login_brand_panel.dart (wide screens)
 ├── feature/home/
 │   └── presentation/
 │       ├── page/home_page.dart    # provides the employee cubits once; HomeShell picks bottom bar / rail / sidebar by width
 │       └── widget/                # home_destination.dart, home_rail.dart, account_menu.dart (Sign out)
-├── feature/theme/                 # theme_injection, ThemeRepo (shared_preferences), ThemeCubit, ThemeMenu
+├── feature/theme/                 # theme_injection, ThemeCubit (saved through AppStorage), ThemeMenu
 ├── feature/employee/
 │   ├── employee_injection.dart
 │   ├── domain/                    # data_source + repo (abstract): get, add, update, delete
@@ -78,21 +76,23 @@ frontend/lib/
     ├── text_styles/              # AppText (regular, medium, semiBold, bold) + AppFontSize
     ├── theme/                    # AppColors, AppTheme (light/dark, Material 3), HighlightColors (the green)
     ├── utils/
+    │   ├── dio/dio_interceptors.dart          # AppInterceptor: Bearer token, keeps the sign-in token, ends the session on 401/403, error messages
+    │   ├── dio/dio_extras.dart                # DioExtras.endSession: forget the token, AuthCubit → Login
+    │   ├── storage/app_storage.dart           # AppStorage: token (secure storage), theme (shared_preferences); keys in local_storage.dart
     │   ├── exception/error_handler.dart        # ErrorKind + kindOf / getErrorMessage / fieldErrors (422)
     │   ├── extension/                          # response_extensions (extractListData / extractMapData), motion_extension
-    │   ├── responsive/content_layout.dart      # gutters + 1/2 tile columns for a width
-    │   └── validation/validators.dart          # form checks with the spec §4 messages
+    │   └── responsive/content_layout.dart      # gutters + 1/2 tile columns for a width
     └── widgets/                  # app_bar/ (PageAppBar), brand/ (BrandMark), animation/, loading/, responsive/, ui_states/ (empty, error, message banner)
 ```
 
 ## Layer rules
 
 - **Models** (`core/model/<domain>/`) use `CorextraJsonModel`: one typed getter per field (`String? get name => read('name');`); corextra converts the type and returns null for a missing or bad value instead of crashing. Never cast. A constructor that fills `json` exists only for building models in code (tests). Equality is corextra's default (the whole JSON), so a refresh with changed data always redraws.
-- **Data source impl:** the endpoint path is a constant at the top; parse the response in the method with `response.extractListData()`, which reads `data` from the API's `{"status", "message", "data"}` envelope. It throws `FormatException` for any other shape, so a broken response shows an error, never a silently empty list. Error responses carry `message`, which `ErrorHandler` shows as is (except `429`, which gets a friendlier wait message).
+- **Data source impl:** the endpoint path is a constant at the top; parse the response in the method with `response.extractListData()`, which reads `data` from the API's `{"status", "message", "data"}` envelope. It throws `FormatException` for any other shape, so a broken response shows an error, never a silently empty list. Error messages are set in one place, `AppInterceptor`: the API's `message` as is, except `401` (session expired), `429` (a friendlier wait message), `5xx` (never the server's details) and no answer at all (corextra's `DioErrorHandler`).
 - **Repo / data source methods** keep the zero_40 shape `try { ... } catch (e) { rethrow; }`: errors travel up to the cubit.
 - **Cubits** catch errors and emit `Failure(error: e)`; the UI shows `ErrorStateWidget(error: ...)`, which picks the icon from `ErrorHandler.kindOf(error)` and the text from `ErrorHandler.getErrorMessage(error)` (spec §5 table). States are a `sealed` class with `CorextraDataClass` for value equality. One cubit per piece of state: the list request and the filter are separate cubits.
-- **DI lifetimes:** data sources and repos are `registerLazySingleton` against their abstract types; `AuthSession` is the one `registerSingleton` (the interceptor and the repo must share it). Cubits are `registerFactory`. `ThemeCubit` and `AuthCubit` are app-wide: `App` provides them above `MaterialApp`, so every route and dialog sees them. `HomePage` provides the employee list and filter cubits once, shared by Dashboard and Employees, so switching tabs never reloads. `LoginCubit` and `EmployeeFormCubit` belong to their page or form route and go when it closes.
-- **The session:** the token is kept in secure storage (to survive restarts) and in `AuthSession` (for the interceptor). A `401` on a request that carried a token ends the session: the token is deleted, then `AuthCubit` shows Login with "Your session has expired. Please sign in again." A network error on launch never signs anyone out: the splash offers Retry and keeps the token. Admin-only is enforced by the API; the app only shows what the API allows.
+- **DI lifetimes:** data sources and repos are `registerLazySingleton` against their abstract types. `AuthCubit` is a `registerLazySingleton` too (as in zero_40), so `DioExtras` can sign out from the interceptor; `App` provides it with `BlocProvider.value`. Other cubits are `registerFactory`: `ThemeCubit` is created once by `App`; `HomePage` provides the employee list and filter cubits once, shared by Dashboard and Employees, so switching tabs never reloads; `EmployeeFormCubit` belongs to its form route and goes when it closes.
+- **The session (zero_40 style):** `main()` opens `AppStorage` and reads the saved token into `AppConfig.token`. `AppInterceptor` sends it as `Authorization: Bearer`, keeps the token a sign-in answer carries (memory and secure storage), and on a `401` or `403` for the token in use calls `DioExtras.endSession`: the token is forgotten, then `AuthCubit` shows Login with the reason ("Your session has expired. Please sign in again." or the API's "Only admins can use this app."). A request that fails after a newer sign-in never ends the new session. A network error on launch never signs anyone out: the splash offers Retry and keeps the token. Admin-only is enforced by the API; the app only shows what the API allows.
 - **Writes update in place:** after add or edit the list takes the employee the server returned (`upsert`), after delete it drops the row; no full reload, and the highlight always comes from the server's answer.
 - **`isHighlighted` comes from the API.** The app never recomputes the 5-year rule. Counting or filtering by it is fine.
 - **Widgets** never call Dio or `sl`; only pages, `App`, and the form route (`EmployeeForm`) read `sl` to create cubits.
@@ -136,10 +136,10 @@ frontend/lib/
 - **API calls:** each data source against `FakeApiServer` (`test/helpers/fake_api_server.dart`), plugged into the one `api` client as its `httpClientAdapter`: method, path, body, envelope parsing, errors passed up. **Token storage:** `FlutterSecureStorage.setMockInitialValues`.
 - **Automated (`integration_test/`):** `app_test.dart` holds the journeys (sign in, session across restarts, employee lifecycle, phone window); `helpers/app_robot.dart` drives the app by on-screen labels and waits for real answers (`waitFor`, never a fixed delay). Each journey starts signed out and makes its own data (a unique name and email), so the order doesn't matter. Run with `scripts/test.sh e2e`: it seeds a throwaway SQLite file and serves it on port 8001.
 - **Model:** `EmployeeModel.fromJson` reads the spec §4 shape; bad values read as null/defaults. **Envelope:** `extractListData` reads `data`; any other shape throws.
-- **Cubits** (`bloc_test`, fake `EmployeeRepo` / `FakeThemeRepo`): loading → success, loading → failure, refresh keeps the list on failure; filter, search and sort; theme starts from the saved choice, saves a new one, keeps it when saving fails.
-- **Theme storage:** `ThemeRepoImpl` against shared_preferences' in-memory store: nothing saved or an unknown value → System, a saved choice survives the next launch.
+- **Cubits** (`bloc_test`, fake `EmployeeRepo`, in-memory `AppStorage` via `test/helpers/storage.dart`): loading → success, loading → failure, refresh keeps the list on failure; filter, search and sort; theme starts from the saved choice, saves a new one, keeps it when saving fails.
+- **Storage:** `AppStorage` against in-memory stores (`test/helpers/storage.dart`): the token reads back, is removed, survives a launch; the theme reads System when nothing or an unknown value is saved, and a saved choice survives the next launch.
 - **Errors:** `ErrorHandler` gives each cause in spec §5 its kind and message, and never shows raw exception text.
-- **Sign-in:** `AuthRepoImpl` against fake data sources (no token, valid, 401 deletes, offline keeps, sign out offline, expiry once); `AuthInterceptor` with a fake HTTP adapter (Bearer header, 401 with and without a token); `AuthCubit` and `LoginCubit`; the login page (field checks, 422 under email, 403 banner, expired notice, spinner, split screen, 200% text).
+- **Sign-in:** `AppInterceptor` with a fake HTTP adapter (Bearer header, keeps the sign-in token, 401 and 403 end the session, a 401 without a token or for an old token doesn't, the message for each failure); `AuthDataSourceImpl` against `FakeApiServer`; `AuthCubit` with a fake repo (auto-login: no token, valid, rejected, offline keeps the token; login, 422 by field; logout forgets the token); the login page (field checks, 422 under email, 403 banner, expired notice, spinner, split screen, 200% text).
 - **Widgets:** the tile and the table row each show the badge and green border only when highlighted, and open the details on tap; the list page covers loading, error → Retry, 429, filters, sort, details, Refresh, no matches (naming the search), empty, and 200% text at phone, tablet and desktop widths.
 - **Add, edit, delete:** through the real page with a fake repo: field checks, body sent, 422 under its field, discard prompt, edit from the row menu, delete with confirm, a failed delete keeps the row, full-screen form on phones, 200% text in the form.
 - **Shell and dashboard:** bottom bar / rail / sidebar by width, switching destinations, View all → Long service, Sign out, department bars visible, 200% text at three widths. Tests that open the form register `EmployeeFormCubit` in `sl` and `sl.reset()` after.

@@ -17,7 +17,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/employee_fixtures.dart';
-import '../../../../helpers/fake_theme_repo.dart';
+import '../../../../helpers/storage.dart';
 
 /// A repo whose answer the test releases when it wants, to see the loading state.
 class _PendingRepo extends FakeEmployeeRepo {
@@ -51,13 +51,15 @@ void main() {
               create: (_) => EmployeeListCubit(repo: repo)..getEmployees(),
             ),
             BlocProvider(create: (_) => EmployeeFilterCubit()),
-            BlocProvider(create: (_) => ThemeCubit(repo: FakeThemeRepo())),
+            BlocProvider(create: (_) => ThemeCubit()),
           ],
           child: const EmployeeListPage(),
         ),
       ),
     );
   }
+
+  setUp(launchStorage);
 
   testWidgets('shows the skeleton while loading, then the list', (
     tester,
@@ -92,9 +94,7 @@ void main() {
 
     expect(find.text("Couldn't load employees"), findsOneWidget);
     expect(
-      find.text(
-        'Check your internet connection and that the server is running, then try again.',
-      ),
+      find.text('Could not connect to the server. Please check your network.'),
       findsOneWidget,
     );
     expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);

@@ -192,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('Check your internet connection'),
+      find.textContaining('Could not connect to the server'),
       findsOneWidget,
     );
     expect(find.text('Asha Rao'), findsOneWidget);

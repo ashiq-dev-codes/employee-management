@@ -1,8 +1,13 @@
 import 'package:flutter/foundation.dart';
 
-/// Every setting the app reads at build time, in one place (`--dart-define=KEY=value`).
+/// The app's settings, in one place: build-time values (`--dart-define=KEY=value`)
+/// and the sign-in token while the app runs.
 abstract final class AppConfig {
   static const _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  /// The signed-in admin's token, in memory: read from `AppStorage` in
+  /// `main()`, set by `AppInterceptor` at sign-in, cleared at sign-out.
+  static String? token;
 
   /// Shows corextra's floating network and log inspector. Debug only.
   static const isDevToolsEnabled =

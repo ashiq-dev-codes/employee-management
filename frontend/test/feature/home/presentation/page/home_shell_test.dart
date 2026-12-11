@@ -1,4 +1,4 @@
-import 'package:employee_management/feature/auth/presentation/cubit/auth/auth_cubit.dart';
+import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/feature/home/presentation/page/home_page.dart';
@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/employee_fixtures.dart';
 import '../../../../helpers/fake_auth_repo.dart';
-import '../../../../helpers/fake_theme_repo.dart';
+import '../../../../helpers/storage.dart';
 
 void main() {
   late FakeAuthRepo authRepo;
@@ -25,8 +25,9 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    await launchStorage(token: 'abc');
     authRepo = FakeAuthRepo();
-    auth = AuthCubit(repo: authRepo)..signedIn(admin);
+    auth = AuthCubit(repo: authRepo)..emit(AuthSuccess(user: admin));
     addTearDown(auth.close);
     filter = EmployeeFilterCubit();
 
@@ -34,7 +35,7 @@ void main() {
       MultiBlocProvider(
         providers: [
           BlocProvider.value(value: auth),
-          BlocProvider(create: (_) => ThemeCubit(repo: FakeThemeRepo())),
+          BlocProvider(create: (_) => ThemeCubit()),
           BlocProvider(
             create: (_) =>
                 EmployeeListCubit(repo: FakeEmployeeRepo([sampleEmployees]))
@@ -113,8 +114,8 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 
-    expect(auth.state, const AuthSignedOut());
-    expect(authRepo.signOutCalls, 1);
+    expect(auth.state, const AuthLoggedOut());
+    expect(authRepo.logoutCalls, 1);
   });
 
   for (final (name, size) in [

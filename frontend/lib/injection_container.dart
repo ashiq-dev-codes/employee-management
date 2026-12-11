@@ -7,8 +7,8 @@ import 'package:get_it/get_it.dart';
 final sl = GetIt.instance;
 
 /// Registers every feature's dependencies.
-Future<void> initDependencies() async {
-  await initThemeInjection(sl);
+void initDependencies() {
+  initThemeInjection(sl);
   initAuthInjection(sl);
   initEmployeeInjection(sl);
 }

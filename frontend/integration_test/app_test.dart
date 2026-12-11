@@ -1,5 +1,5 @@
-import 'package:employee_management/feature/auth/domain/data_source/auth_local_data_source.dart';
 import 'package:employee_management/injection_container.dart';
+import 'package:employee_management/shared/utils/storage/app_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,10 +11,13 @@ import 'helpers/app_robot.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(initDependencies);
+  setUpAll(() async {
+    await AppStorage.init();
+    initDependencies();
+  });
 
   // Every journey starts signed out, whatever the one before it left.
-  setUp(() => sl<AuthLocalDataSource>().deleteToken());
+  setUp(() => AppStorage.removeToken);
 
   testWidgets('sign in: a wrong password is refused, the admin gets in', (
     tester,
