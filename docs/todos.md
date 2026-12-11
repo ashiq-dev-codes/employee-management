@@ -237,6 +237,20 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - Why does a 401 for an *old* token not sign out a newer session?
 - Why is `AuthCubit` a lazy singleton, and who starts the auto-login?
 
+## Phase 5g — Server-side paging, summary, API docs
+
+- [x] 🤖 Backend: `GET /api/employees` with `page`, `per_page`, `search`, `filter`, `sort` and `meta`; `GET /api/employees/summary`; users eager-loaded (`with('user')`, no N+1) → 145 backend tests
+- [x] 🤖 Swagger at `/docs/api` (Scramble, local only); Laravel Debugbar (dev) saves each request's queries in `storage/debugbar`, browsed at `/_debugbar/open`
+- [x] 🤖 Flutter: paged `EmployeeListCubit` (query, debounced search, late answers dropped) and `EmployeeSummaryCubit` (replaces the filter cubit); `SmartRefresher` (`pull_to_refresh`) for pull to refresh and infinite scroll, with our own `EmployeeListHeader` (the package's Material headers crash without `MaterialLocalizations`); `device_preview` from a pinned fork, debug only
+- [x] 🤖 Tests rewritten (`FakeEmployeeRepo` answers pages and summaries and records requests); `flutter analyze` clean, 165 Flutter tests green
+- [ ] 🤖 Automated run (`scripts/test.sh e2e`) green after the change (the robot now waits for search results; last run stalled with the app window in the background)
+
+**Explain it back**
+
+- Why does every page-1 request bump a counter, and what does that protect against?
+- Why does an add reload page 1, but an edit only replaces the row?
+- How would you spot an N+1 query here, and what prevents it?
+
 ## Phase 6 — Submit
 
 - [ ] ✍️ Final read of the spec: does the app still match it?
