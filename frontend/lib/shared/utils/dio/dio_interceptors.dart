@@ -18,6 +18,7 @@ class AppInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     if (!isStringEmpty(AppConfig.token)) {
+      debugLog('onRequest Token: ${AppConfig.token}');
       options.headers[_authorization] = 'Bearer ${AppConfig.token}';
     }
     handler.next(options);
@@ -34,6 +35,8 @@ class AppInterceptor extends Interceptor {
       AppConfig.token = token;
       try {
         await AppStorage.setToken(token);
+
+        debugLog('onResponse Token: ${AppConfig.token}');
       } catch (e) {
         // Still signed in until the app closes; only the next launch asks again.
         debugLog('Could not save the token: $e', level: LogLevel.warning);
