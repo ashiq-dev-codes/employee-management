@@ -1,6 +1,6 @@
-import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_form/employee_form_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_summary/employee_summary_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
 import 'package:employee_management/injection_container.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
@@ -39,7 +39,9 @@ void main() {
             BlocProvider(
               create: (_) => EmployeeListCubit(repo: repo)..getEmployees(),
             ),
-            BlocProvider(create: (_) => EmployeeFilterCubit()),
+            BlocProvider(
+              create: (_) => EmployeeSummaryCubit(repo: repo)..getSummary(),
+            ),
           ],
           child: const EmployeeListPage(),
         ),
@@ -87,9 +89,15 @@ void main() {
 
   setUp(() => repo = FakeEmployeeRepo([sampleEmployees]));
 
-  testWidgets('add: checks the fields, saves, and shows the new row', (
+  testWidgets('add: checks the fields, saves, then reloads page 1', (
     tester,
   ) async {
+    // After the add, the server's page 1 includes Lina.
+    final lina = employee(id: 101, name: 'Lina Haddad', isHighlighted: false);
+    repo = FakeEmployeeRepo([
+      sampleEmployees,
+      [...sampleEmployees, lina],
+    ]);
     await pumpPage(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Add employee'));
     await tester.pumpAndSettle();
@@ -109,6 +117,8 @@ void main() {
     );
     expect(find.byType(Dialog), findsNothing);
     expect(find.text('Lina Haddad added'), findsOneWidget);
+    expect(repo.requests.last.page, 1);
+    expect(repo.summaryCalls, 2);
     expect(find.text('Lina Haddad'), findsOneWidget);
   });
 
@@ -168,6 +178,9 @@ void main() {
     expect(repo.updated.single.$1, 1);
     expect(find.text('Changes saved'), findsOneWidget);
     expect(find.text('Head of Engineering'), findsOneWidget);
+    // In place: no list reload, only the summary.
+    expect(repo.calls, 1);
+    expect(repo.summaryCalls, 2);
   });
 
   testWidgets('delete: asks first, then removes the row', (tester) async {
@@ -181,6 +194,11 @@ void main() {
     expect(repo.deleted, [1]);
     expect(find.text('Asha Rao deleted'), findsOneWidget);
     expect(find.text('Asha Rao'), findsNothing);
+    expect(
+      find.textContaining('Showing 2 of 2', findRichText: true),
+      findsOneWidget,
+    );
+    expect(repo.summaryCalls, 2);
   });
 
   testWidgets('delete: a failure keeps the row and says why', (tester) async {

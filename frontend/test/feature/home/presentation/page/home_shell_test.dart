@@ -1,6 +1,7 @@
 import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
-import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
+import 'package:employee_management/core/enum/employee/employee_filter.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_summary/employee_summary_cubit.dart';
 import 'package:employee_management/feature/home/presentation/page/home_page.dart';
 import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
 import 'package:employee_management/shared/theme/app_theme.dart';
@@ -15,7 +16,7 @@ import '../../../../helpers/storage.dart';
 void main() {
   late FakeAuthRepo authRepo;
   late AuthCubit auth;
-  late EmployeeFilterCubit filter;
+  late EmployeeListCubit list;
 
   Future<void> pumpShell(
     WidgetTester tester,
@@ -29,7 +30,9 @@ void main() {
     authRepo = FakeAuthRepo();
     auth = AuthCubit(repo: authRepo)..emit(AuthSuccess(user: admin));
     addTearDown(auth.close);
-    filter = EmployeeFilterCubit();
+    final employees = FakeEmployeeRepo([sampleEmployees]);
+    list = EmployeeListCubit(repo: employees)..getEmployees();
+    addTearDown(list.close);
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -37,11 +40,9 @@ void main() {
           BlocProvider.value(value: auth),
           BlocProvider(create: (_) => ThemeCubit()),
           BlocProvider(
-            create: (_) =>
-                EmployeeListCubit(repo: FakeEmployeeRepo([sampleEmployees]))
-                  ..getEmployees(),
+            create: (_) => EmployeeSummaryCubit(repo: employees)..getSummary(),
           ),
-          BlocProvider.value(value: filter),
+          BlocProvider.value(value: list),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -102,9 +103,37 @@ void main() {
     await tester.tap(find.text('View all'));
     await tester.pumpAndSettle();
 
-    expect(filter.state.filter.name, 'longService');
+    expect(list.query.filter, EmployeeFilter.longService);
     expect(find.byTooltip('Sort: Name A–Z'), findsOneWidget);
   });
+
+  testWidgets(
+    'the dashboard shows the summary: counts, departments, long service',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpShell(tester, const Size(1400, 1000));
+
+      expect(find.bySemanticsLabel('Total: 3, employees'), findsOneWidget);
+      expect(find.bySemanticsLabel('Active: 2, 67% of team'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Long service: 1, 50% of active'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Inactive: 1, 33% of team'), findsOneWidget);
+      // The card reads its bars as one block, a line per department.
+      expect(
+        find.bySemanticsLabel(
+          RegExp(
+            'Engineering: 2 employees, 1 long service\nPeople: 1 employee, 0 long service',
+          ),
+        ),
+        findsOneWidget,
+      );
+      // Asha leads Long service and is one of the recent joiners.
+      expect(find.text('Asha Rao'), findsNWidgets(2));
+      semantics.dispose();
+    },
+  );
 
   testWidgets('Sign out from the account menu', (tester) async {
     await pumpShell(tester, const Size(390, 844));

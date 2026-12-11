@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:employee_management/core/enum/employee/employee_filter.dart';
+import 'package:employee_management/core/enum/employee/employee_sort.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
+import 'package:employee_management/core/model/employee/employee_page_model.dart';
+import 'package:employee_management/feature/employee/domain/param/employee_query_param.dart';
 import 'package:employee_management/feature/employee/domain/repo/employee_repo.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_form/employee_form_cubit.dart';
-import 'package:employee_management/feature/employee/presentation/cubit/employee_filter/employee_filter_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_summary/employee_summary_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/page/employee_list_page.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
 import 'package:employee_management/feature/theme/presentation/cubit/theme_cubit.dart';
@@ -17,17 +21,47 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/employee_fixtures.dart';
+import '../../../../helpers/http_errors.dart';
 import '../../../../helpers/storage.dart';
 
 /// A repo whose answer the test releases when it wants, to see the loading state.
 class _PendingRepo extends FakeEmployeeRepo {
   _PendingRepo() : super(const []);
 
-  final completer = Completer<List<EmployeeModel>>();
+  final completer = Completer<EmployeePageModel>();
 
   @override
-  Future<List<EmployeeModel>> getEmployees() => completer.future;
+  Future<EmployeePageModel> getEmployees({
+    required EmployeeQueryParam param,
+    required int page,
+    required int perPage,
+  }) => completer.future;
 }
+
+/// 25 plain employees: page 1 holds the first 20, page 2 the last 5.
+final _team = [
+  for (var i = 1; i <= 25; i++)
+    employee(id: i, name: 'Person $i', isHighlighted: false),
+];
+final _page1 = EmployeePageModel(
+  employees: _team.sublist(0, 20),
+  lastPage: 2,
+  total: 25,
+);
+final _page2 = EmployeePageModel(
+  employees: _team.sublist(20),
+  currentPage: 2,
+  lastPage: 2,
+  total: 25,
+);
+
+/// The page's scrollable list (not the chips' sideways one).
+final _list = find
+    .descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.byType(Scrollable),
+    )
+    .first;
 
 void main() {
   Future<void> pumpPage(
@@ -50,7 +84,9 @@ void main() {
             BlocProvider(
               create: (_) => EmployeeListCubit(repo: repo)..getEmployees(),
             ),
-            BlocProvider(create: (_) => EmployeeFilterCubit()),
+            BlocProvider(
+              create: (_) => EmployeeSummaryCubit(repo: repo)..getSummary(),
+            ),
             BlocProvider(create: (_) => ThemeCubit()),
           ],
           child: const EmployeeListPage(),
@@ -71,7 +107,7 @@ void main() {
 
     expect(find.bySemanticsLabel('Loading employees'), findsOneWidget);
 
-    repo.completer.complete(sampleEmployees);
+    repo.completer.complete(EmployeePageModel(employees: sampleEmployees));
     await tester.pumpAndSettle();
 
     expect(find.text('Asha Rao'), findsOneWidget);
@@ -139,23 +175,61 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  testWidgets('filter chips narrow the list', (tester) async {
-    await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
+  testWidgets('filter chips show the summary counts and ask the server', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final repo = FakeEmployeeRepo([
+      sampleEmployees,
+      [sampleEmployees[2]],
+    ]);
+    await pumpPage(tester, repo);
     await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Long service, 1'), findsOneWidget);
+    expect(find.bySemanticsLabel('Inactive, 1'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Inactive'));
     await tester.pumpAndSettle();
 
+    expect(repo.requests.last.param.filter, EmployeeFilter.inactive);
+    expect(repo.requests.last.page, 1);
     expect(find.text('Meera Iyer'), findsOneWidget);
     expect(find.text('Asha Rao'), findsNothing);
     expect(
-      find.textContaining('Showing 1 of 3', findRichText: true),
+      find.textContaining('Showing 1 of 1', findRichText: true),
       findsOneWidget,
     );
+    semantics.dispose();
   });
 
-  testWidgets('the sort menu reorders the list', (tester) async {
-    await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
+  testWidgets('search waits for a pause in typing, then asks the server', (
+    tester,
+  ) async {
+    final repo = FakeEmployeeRepo([
+      sampleEmployees,
+      [sampleEmployees[0]],
+    ]);
+    await pumpPage(tester, repo);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'as');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(find.byType(TextField), 'asha');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(repo.calls, 1);
+
+    await tester.pumpAndSettle(EmployeeListCubit.searchDelay);
+    expect(repo.calls, 2);
+    expect(repo.requests.last.param.search, 'asha');
+    expect(find.text('Rahul Menon'), findsNothing);
+  });
+
+  testWidgets('the sort menu asks the server for that order', (tester) async {
+    final repo = FakeEmployeeRepo([
+      sampleEmployees,
+      [sampleEmployees[1], sampleEmployees[0], sampleEmployees[2]],
+    ]);
+    await pumpPage(tester, repo);
     await tester.pumpAndSettle();
 
     double top(String name) => tester.getTopLeft(find.text(name)).dy;
@@ -166,8 +240,75 @@ void main() {
     await tester.tap(find.text('Newest first'));
     await tester.pumpAndSettle();
 
+    expect(repo.requests.last.param.sort, EmployeeSort.newest);
+    expect(find.byTooltip('Sort: Newest first'), findsOneWidget);
     expect(top('Rahul Menon'), lessThan(top('Asha Rao')));
     expect(top('Asha Rao'), lessThan(top('Meera Iyer')));
+  });
+
+  testWidgets(
+    "scrolling to the end loads the next page, then says that's everyone",
+    (tester) async {
+      final repo = FakeEmployeeRepo([_page1, _page2]);
+      await pumpPage(tester, repo, size: const Size(1280, 900));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Showing 20 of 25', findRichText: true),
+        findsOneWidget,
+      );
+
+      await tester.scrollUntilVisible(
+        find.text('Person 25'),
+        400,
+        scrollable: _list,
+      );
+      await tester.pumpAndSettle();
+
+      expect(repo.requests.last.page, 2);
+      await tester.scrollUntilVisible(
+        find.text("That's everyone."),
+        200,
+        scrollable: _list,
+      );
+      expect(repo.calls, 2);
+    },
+  );
+
+  testWidgets('a page that fails to load offers a retry and keeps the list', (
+    tester,
+  ) async {
+    final repo = FakeEmployeeRepo([_page1, offline, _page2]);
+    await pumpPage(tester, repo, size: const Size(1280, 900));
+    await tester.pumpAndSettle();
+
+    final retry = find.text("Couldn't load more. Tap to try again.");
+    await tester.scrollUntilVisible(retry, 400, scrollable: _list);
+    await tester.pumpAndSettle();
+    expect(find.text('Person 20'), findsOneWidget);
+
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+
+    expect(repo.calls, 3);
+    expect(retry, findsNothing);
+    expect(find.text('Person 21'), findsOneWidget);
+  });
+
+  testWidgets('pulling the list down refreshes it', (tester) async {
+    final repo = FakeEmployeeRepo([
+      sampleEmployees,
+      [employee(id: 4, name: 'Nadia Khan')],
+    ]);
+    await pumpPage(tester, repo);
+    await tester.pumpAndSettle();
+
+    await tester.fling(_list, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(repo.calls, 2);
+    expect(repo.summaryCalls, 2);
+    expect(find.text('Nadia Khan'), findsOneWidget);
+    expect(find.text('Employee list updated.'), findsOneWidget);
   });
 
   testWidgets('tapping an employee opens their details', (tester) async {
@@ -218,6 +359,7 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(repo.calls, 2);
+      expect(repo.summaryCalls, 2);
       expect(find.text('Nadia Khan'), findsOneWidget);
       expect(find.text('Asha Rao'), findsNothing);
       expect(find.text('Employee list updated.'), findsOneWidget);
@@ -227,17 +369,23 @@ void main() {
   testWidgets(
     'a search with no results offers Clear filters, which brings everyone back',
     (tester) async {
-      await pumpPage(tester, FakeEmployeeRepo([sampleEmployees]));
+      final repo = FakeEmployeeRepo([
+        sampleEmployees,
+        <EmployeeModel>[],
+        sampleEmployees,
+      ]);
+      await pumpPage(tester, repo);
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), 'zzz');
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(EmployeeListCubit.searchDelay);
       expect(find.text('No matches'), findsOneWidget);
       expect(find.text('Nothing matches "zzz".'), findsOneWidget);
 
       await tester.tap(find.text('Clear filters'));
       await tester.pumpAndSettle();
 
+      expect(repo.requests.last.param, const EmployeeQueryParam());
       expect(find.text('Asha Rao'), findsOneWidget);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -262,16 +410,7 @@ void main() {
         matching: find.byType(EmployeeSurface),
       );
       // The list is lazy: on a phone Asha's row is built only once scrolled to.
-      await tester.scrollUntilVisible(
-        asha,
-        300,
-        scrollable: find
-            .descendant(
-              of: find.byType(CustomScrollView),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
+      await tester.scrollUntilVisible(asha, 300, scrollable: _list);
       // Centred, so the pinned toolbar can't cover it.
       await Scrollable.ensureVisible(tester.element(asha), alignment: 0.5);
       await tester.pumpAndSettle();

@@ -50,4 +50,23 @@ void main() {
     );
     expect(() => _response('<html>').extractMapData(), throwsFormatException);
   });
+
+  test('reads meta next to data on a paged list, and throws without it', () {
+    expect(
+      _response({
+        'status': true,
+        'meta': {'current_page': 1, 'last_page': 7},
+        'data': [1],
+      }).extractMeta(),
+      {'current_page': 1, 'last_page': 7},
+    );
+    expect(
+      () => _response({
+        'status': true,
+        'data': [1],
+      }).extractMeta(),
+      throwsFormatException,
+    );
+    expect(() => _response('<html>').extractMeta(), throwsFormatException);
+  });
 }

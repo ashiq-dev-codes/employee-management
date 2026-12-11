@@ -8,6 +8,7 @@ import 'package:employee_management/feature/employee/presentation/cubit/employee
 import 'package:employee_management/feature/employee/presentation/widget/employee_actions.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_details.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_list_footer.dart';
+import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_list_header.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_list_skeleton.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_table_header.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_table_row.dart';
@@ -86,6 +87,8 @@ class _EmployeeListContentState extends State<EmployeeListContent> {
       (EmployeeSummaryCubit cubit) => cubit.summary,
     );
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    // Phones get a floating Add button (see EmployeeListPage): keep room for it.
+    final fabSpace = MediaQuery.sizeOf(context).width < 600 ? 80.0 : 0.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -99,18 +102,13 @@ class _EmployeeListContentState extends State<EmployeeListContent> {
             controller: _refresher,
             onRefresh: _onRefresh,
             onLoading: _onLoading,
-            enablePullUp:
-                state is EmployeeListSuccess && state.employees.isNotEmpty,
-            header: MaterialClassicHeader(
-              color: Theme.of(context).colorScheme.primary,
-              backgroundColor: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHigh,
-            ),
+            // No footer at all when everyone fits on one page.
+            enablePullUp: state is EmployeeListSuccess && state.lastPage > 1,
+            header: const EmployeeListHeader(),
             footer: EmployeeListFooter(
               onRetry: _refresher.requestLoading,
               showEnd: state is EmployeeListSuccess && state.lastPage > 1,
-              bottomSpace: 80 + bottomInset,
+              bottomSpace: fabSpace + bottomInset,
             ),
             child: CustomScrollView(
               slivers: [
@@ -159,26 +157,36 @@ class _EmployeeListContentState extends State<EmployeeListContent> {
                         child: _EmptyResults(query: state.query),
                       ),
                     ],
-                  EmployeeListSuccess(:final employees, :final total) => [
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(gutter, kGap, gutter, 12),
-                      sliver: SliverToBoxAdapter(
-                        child: ResultsBar(
-                          shown: employees.length,
-                          total: total,
+                  EmployeeListSuccess(
+                    :final employees,
+                    :final total,
+                    :final lastPage,
+                  ) =>
+                    [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(gutter, kGap, gutter, 12),
+                        sliver: SliverToBoxAdapter(
+                          child: ResultsBar(
+                            shown: employees.length,
+                            total: total,
+                          ),
                         ),
                       ),
-                    ),
-                    SliverPadding(
-                      padding: sides,
-                      sliver: asTable
-                          ? _EmployeeTable(employees: employees)
-                          : _EmployeeTiles(
-                              employees: employees,
-                              columns: columns,
-                            ),
-                    ),
-                  ],
+                      SliverPadding(
+                        // The footer keeps the room below when there is one.
+                        padding: sides.copyWith(
+                          bottom: lastPage > 1
+                              ? 0
+                              : 16 + fabSpace + bottomInset,
+                        ),
+                        sliver: asTable
+                            ? _EmployeeTable(employees: employees)
+                            : _EmployeeTiles(
+                                employees: employees,
+                                columns: columns,
+                              ),
+                      ),
+                    ],
                 },
               ],
             ),

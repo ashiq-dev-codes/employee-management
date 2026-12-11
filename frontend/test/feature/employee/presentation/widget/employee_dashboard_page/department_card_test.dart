@@ -6,11 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../helpers/employee_fixtures.dart';
 
 void main() {
-  testWidgets('one visible bar per department, biggest first', (tester) async {
+  testWidgets("one visible bar per department, in the server's order", (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: Scaffold(body: DepartmentCard(employees: sampleEmployees)),
+        home: Scaffold(
+          body: DepartmentCard(departments: sampleSummary.departments),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -25,5 +29,16 @@ void main() {
     for (final fill in fills.evaluate()) {
       expect(tester.getSize(find.byWidget(fill.widget)).height, 8);
     }
+  });
+
+  testWidgets('no departments says so', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(body: DepartmentCard(departments: [])),
+      ),
+    );
+
+    expect(find.text('No employees yet.'), findsOneWidget);
   });
 }

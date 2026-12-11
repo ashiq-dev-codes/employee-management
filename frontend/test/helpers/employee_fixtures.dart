@@ -1,5 +1,8 @@
 import 'package:employee_management/core/model/employee/employee_input.dart';
 import 'package:employee_management/core/model/employee/employee_model.dart';
+import 'package:employee_management/core/model/employee/employee_page_model.dart';
+import 'package:employee_management/core/model/employee/employee_summary_model.dart';
+import 'package:employee_management/feature/employee/domain/param/employee_query_param.dart';
 import 'package:employee_management/feature/employee/domain/repo/employee_repo.dart';
 
 /// One employee with sensible defaults; override only what a test cares about.
@@ -50,24 +53,70 @@ final sampleEmployees = [
   ),
 ];
 
-/// Answers each `getEmployees()` call with the next item in [responses]: a list
-/// is returned, anything else is thrown. The last item repeats. Writes record
-/// their input and answer like the server would, or throw [writeError].
-class FakeEmployeeRepo implements EmployeeRepo {
-  FakeEmployeeRepo(this.responses, {this.writeError});
+/// The summary that matches [sampleEmployees]: 3 people, 2 active, 1 long
+/// service, in Engineering (2) and People (1).
+final sampleSummary = EmployeeSummaryModel(
+  total: 3,
+  active: 2,
+  longService: 1,
+  departments: [
+    DepartmentCountModel(name: 'Engineering', total: 2, longService: 1),
+    DepartmentCountModel(name: 'People', total: 1),
+  ],
+  longServiceEmployees: [sampleEmployees.first],
+  recentJoiners: [sampleEmployees[1], sampleEmployees.first],
+);
 
-  final List<Object> responses;
+/// One `getEmployees()` call, as the fake received it.
+typedef EmployeeListRequest = ({
+  EmployeeQueryParam param,
+  int page,
+  int perPage,
+});
+
+/// Answers each `getEmployees()` call with the next item in [pages] and each
+/// `getSummary()` with the next in [summaries]; the last item repeats. A
+/// [EmployeePageModel] or [EmployeeSummaryModel] is returned, a plain list is
+/// a single page, anything else is thrown. Every call is recorded. Writes
+/// record their input and answer like the server would, or throw [writeError].
+class FakeEmployeeRepo implements EmployeeRepo {
+  FakeEmployeeRepo(this.pages, {List<Object>? summaries, this.writeError})
+    : summaries = summaries ?? [sampleSummary];
+
+  final List<Object> pages;
+  final List<Object> summaries;
   Object? writeError;
-  int calls = 0;
+  final requests = <EmployeeListRequest>[];
+  int summaryCalls = 0;
   final added = <EmployeeInput>[];
   final updated = <(int, EmployeeInput)>[];
   final deleted = <int>[];
 
+  int get calls => requests.length;
+
   @override
-  Future<List<EmployeeModel>> getEmployees() async {
-    final response = responses[calls.clamp(0, responses.length - 1)];
-    calls++;
-    if (response is List<EmployeeModel>) return response;
+  Future<EmployeePageModel> getEmployees({
+    required EmployeeQueryParam param,
+    required int page,
+    required int perPage,
+  }) async {
+    final response = _next(pages, requests.length);
+    requests.add((param: param, page: page, perPage: perPage));
+    return switch (response) {
+      final EmployeePageModel model => model,
+      final List<EmployeeModel> employees => EmployeePageModel(
+        employees: employees,
+        currentPage: page,
+        lastPage: page,
+      ),
+      final error => throw error,
+    };
+  }
+
+  @override
+  Future<EmployeeSummaryModel> getSummary() async {
+    final response = _next(summaries, summaryCalls++);
+    if (response is EmployeeSummaryModel) return response;
     throw response;
   }
 
@@ -90,6 +139,9 @@ class FakeEmployeeRepo implements EmployeeRepo {
     _throwIfFailing();
     deleted.add(id);
   }
+
+  static Object _next(List<Object> answers, int call) =>
+      answers[call.clamp(0, answers.length - 1)];
 
   void _throwIfFailing() {
     if (writeError case final error?) throw error;
