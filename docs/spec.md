@@ -375,7 +375,7 @@ API-only Laravel with **self-contained modules**: everything a feature owns live
 | `Requests/` | `ListEmployeesRequest` (page, per_page, search, filter, sort), `StoreEmployeeRequest`, `UpdateEmployeeRequest` (the section 4 table; shared rules in one place) |
 | `Services/` | `EmployeeService` (pages, summary, add / edit / delete; DTOs for today), `EmployeeTenurePolicy` (the section 2 rule and its cutoff date, which the repository filters on), both behind interfaces |
 | `Repositories/` | `EmployeeRepository` (queries; writes employee + user in one transaction) behind its interface |
-| `Models/`, `DTO/`, `Enums/` | `Employee` (Eloquent, `belongsTo` user), `EmployeeData` (validated input), `EmployeeListQuery` (validated list query), `EmployeeDTO` (model + years + highlight), `EmployeePageDTO`, `EmployeeSummaryDTO`; `EmployeeFilter`, `EmployeeSort` |
+| `Models/`, `DTO/`, `Enums/` | `Employee` (Eloquent, `belongsTo` user), `EmployeeData` (validated input), `EmployeeListQuery` (validated list query), `EmployeeDTO` (model + years + highlight), `EmployeeSummaryDTO` (the list itself is Laravel's paginator of `EmployeeDTO`s); `EmployeeFilter`, `EmployeeSort` |
 | `Resources/`, `Exceptions/` | `EmployeeResource` (section 4 keys), `EmployeeSummaryResource`, `EmployeeNotFoundException` |
 | `Database/` | migrations (incl. moving v1 names and emails into `users`), `EmployeeFactory`, `EmployeeSeeder` |
 | `Routes/`, `Providers/` | `api.php` (`auth:sanctum`, `admin`, `throttle:employees`), `EmployeeServiceProvider` |
@@ -407,9 +407,9 @@ Backend, API tests (HTTP):
 - [x] Auth: login returns a token, `expires_at` and the user; unknown email and wrong password give the **same** `422`; an employee (even with a password) gets `403`; a user without a password can't sign in; attempt 6 in a minute gets `429`; `me` returns the user; `logout` revokes the token (then `me` is `401`); no token, a bad token and an expired token get the `401` envelope.
 - [x] Access: every employee endpoint is `401` without a token and `403` with an employee's token.
 - [x] List and show: `200` in the envelope, exact JSON keys of section 4 (time frozen); `404` envelope for an unknown id; unknown routes and wrong methods use the envelope.
-- [ ] Paging: `meta` and page sizes (default 20, `per_page`, past the last page empty); `search` across name, email, designation, department and code; each `filter` (long service by the section 2 rule, incl. inactive and exactly-5-year employees left out); each `sort` with name ties; a bad `page`, `per_page`, `filter` or `sort` gives its `422`.
-- [ ] Summary: the counts, departments (with long service) in order, the five longest-serving and five newest; an empty company gives zeros and empty lists.
-- [ ] API docs: `/docs/api.json` is served in local and lists every endpoint.
+- [x] Paging: `meta` and page sizes (default 20, `per_page`, past the last page empty); `search` across name, email, designation, department and code; each `filter` (long service by the section 2 rule, incl. inactive and exactly-5-year employees left out); each `sort` with name ties; a bad `page`, `per_page`, `filter` or `sort` gives its `422`.
+- [x] Summary: the counts, departments (with long service) in order, the five longest-serving and five newest; an empty company gives zeros and empty lists.
+- [x] API docs: `/docs/api.json` is served in local and lists every endpoint.
 - [x] Create: `201`, generated `employee_code`, a user with role `employee` and no password, highlight computed; every validation rule in section 4 gives its `422` field error (incl. a duplicate email, also an admin's).
 - [x] Update: both tables change; keeping your own email is allowed, taking another user's is not; unknown id `404`.
 - [x] Delete: the employee and its user are gone; unknown id `404`.
@@ -426,13 +426,13 @@ Flutter, unit tests (logic and API):
 - [x] Envelope and errors: `data` is read from a success body, any other shape is an error; every error cause in the States table gives its message; `422` field errors are read per field.
 - [x] Auth: no saved token → Login; saved token + `me` `200` → Home; `me` `401` → token deleted, Login with the expired message; server unreachable → Splash with Retry, token kept; sign in saves the token and its header is sent; sign out deletes it; a `401` on any later request → Login.
 - [x] Login form: empty and malformed email, empty password; server `422` under the email field; `403` banner; spinner while signing in.
-- [ ] Employee list cubit: first page, load more (appends, stops after the last page, ignores a second call while loading, a failure keeps the list and offers Retry), filter / search / sort ask for page 1 with the query, a late older answer is ignored, refresh, edit in place, delete drops the row and the total, add reloads.
-- [ ] Summary cubit and the API calls: query parameters sent, `meta` and summary read.
+- [x] Employee list cubit: first page, load more (appends, stops after the last page, ignores a second call while loading, a failure keeps the list and offers Retry), filter / search / sort ask for page 1 with the query, a late older answer is ignored, refresh, edit in place, delete drops the row and the total, add reloads.
+- [x] Summary cubit and the API calls: query parameters sent, `meta` and summary read.
 - [x] Employee form: client validation; `422` errors under the right fields; add and edit send the right body; discard-changes prompt.
 - [x] Delete: confirmation, then the row is gone; a failure keeps the row and explains why.
 - [x] Shell: bottom bar on a phone, rail on a tablet, sidebar on a desktop; switching destinations; Sign out.
-- [ ] Dashboard: stat counts, department bars and long-service list from a sample summary; View all opens Employees on Long service.
-- [ ] Widget: highlighted vs not; filters, search, sort send the query; scrolling to the end loads the next page, a failed page shows Retry, the last page shows "That's everyone."; details, empty, no matches; theme menu.
+- [x] Dashboard: stat counts, department bars and long-service list from a sample summary; View all opens Employees on Long service.
+- [x] Widget: highlighted vs not; filters, search, sort send the query; scrolling to the end loads the next page, a failed page shows Retry, the last page shows "That's everyone."; details, empty, no matches; theme menu.
 - [x] 200% text fits, without overflow, on Login, Dashboard, Employees, the form and the details at phone, tablet and desktop widths.
 
 Automated (end-to-end): the Flutter app on macOS against `php artisan serve` with its own SQLite file, migrated and seeded fresh for every run, so nothing touches the development database:

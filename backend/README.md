@@ -160,7 +160,7 @@ Fixed limits (in the module providers): **60 requests a minute** per signed-in u
 ## Tests
 
 ```bash
-php artisan test                       # all 126
+php artisan test                       # all 145
 php artisan test --testsuite=Unit      # logic only: no database, no HTTP (under a second)
 php artisan test --testsuite=Feature   # every endpoint over HTTP, on an in-memory database
 ```

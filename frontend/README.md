@@ -133,7 +133,7 @@ Settings are passed when building, with `--dart-define`; `lib/core/config/config
 ## Tests
 
 ```bash
-flutter analyze && flutter test     # 142 unit and widget tests, about 10 seconds
+flutter analyze && flutter test     # 165 unit and widget tests, about 10 seconds
 ```
 
 | Kind | Where | What it checks |

@@ -29,6 +29,8 @@ Controller ← Resource ← DTO ← Service
 - SQLite by default (`database/database.sqlite`), MySQL by changing `DB_*` in `.env`
 - PHPUnit (`php artisan test`), Laravel Pint for formatting
 - One extra runtime package: **Laravel Sanctum** (API tokens: hashed storage, expiry, revocation; the declared stack). Its config is ours (`config/sanctum.php`: tokens only, no cookie/session auth, 7-day expiry) and its migration lives in the `Auth` module. No npm.
+- **Scramble** (`dedoc/scramble`): Swagger / OpenAPI docs generated from the routes, Form Requests and Resources, at `/docs/api` in local only. Its one setting (title, Bearer auth) is `app/Providers/ApiDocsServiceProvider.php`, the only provider outside a module: docs describe the whole API.
+- Dev only: **Laravel Debugbar** (`barryvdh/laravel-debugbar`, as in epic_api): each request's SQL queries, count, duplicates and timings in `storage/debugbar/`, browsed at `/_debugbar/open`. Off in tests (`phpunit.xml`).
 - Drivers that would need extra tables are switched off: `SESSION_DRIVER=array`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`.
 
 ## Layout

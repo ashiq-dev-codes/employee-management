@@ -68,7 +68,7 @@ Files: `feature/home/presentation/page/home_page.dart`, `feature/employee/presen
 1. `HomePage` creates the employee cubits **once**, shared by Dashboard and Employees, so switching tabs never reloads.
 2. `EmployeeListCubit` calls `GET /api/employees` and shows a shimmering skeleton meanwhile.
 3. The list arrives with `years_of_service` and `is_highlighted` already worked out by the server. **The app never works out the 5-year rule itself**: it shows what the API says.
-4. Search, filter chips and sort are handled by a separate `EmployeeFilterCubit`, on the list already loaded. So they are instant and need no request.
+4. The list comes 20 at a time. Search, filter chips and sort are sent to the server (`EmployeeListCubit` keeps the query) and start again at page 1; search waits 350 ms after you stop typing. Pulling up at the end asks for the next page. The Dashboard, stat cards and chip counts come from one `GET employees/summary` (`EmployeeSummaryCubit`), so they always count everyone.
 5. **Refresh** (button or pull down) loads again while keeping the current list on screen. The spinner stays at least 0.6 s, so even a fast local answer is seen, then a snackbar says "Employee list updated.". If it fails, the snackbar says why and the list stays.
 
 ## Adding, editing and deleting

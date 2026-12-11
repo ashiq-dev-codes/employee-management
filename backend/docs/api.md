@@ -13,7 +13,8 @@ Every endpoint of the backend, with what to send and what comes back. The contra
 | `POST` | `/auth/login` | Sign in, get a token | `200` |
 | `GET` | `/auth/me` | Who am I? (the app's start-up check) | `200` |
 | `POST` | `/auth/logout` | Sign out: deletes this token | `200` |
-| `GET` | `/employees` | Every employee, sorted by name | `200` |
+| `GET` | `/employees` | One page of employees (search, filter, sort) | `200` |
+| `GET` | `/employees/summary` | Counts and lists for the Dashboard and chips | `200` |
 | `GET` | `/employees/{id}` | One employee | `200` |
 | `POST` | `/employees` | Add an employee (and their user) | `201` |
 | `PUT` | `/employees/{id}` | Edit an employee | `200` |
@@ -124,7 +125,27 @@ Every employee endpoint returns employees in this shape:
 
 ### `GET /employees`
 
-`200`, "Employees retrieved successfully.", `data`: every employee, sorted by name.
+`200`, "Employees retrieved successfully.", `data`: one page of employees, plus `meta` next to it.
+
+| Query | Default | Allowed |
+| --- | --- | --- |
+| `page` | `1` | a whole number ≥ 1 (past the last page: an empty `data`) |
+| `per_page` | `20` | 1–100 |
+| `search` | none | up to 100 characters; name, email, designation, department or code (case-insensitive) |
+| `filter` | `all` | `all` · `long_service` (active and more than 5 years) · `active` · `inactive` |
+| `sort` | `name` | `name` · `longest_service` · `newest`; ties by name |
+
+A bad value → `422` with its field error ("Choose a valid filter.").
+
+```json
+"meta": { "current_page": 1, "per_page": 20, "total": 134, "last_page": 7 }
+```
+
+The app asks for page 1, then page 2, 3… as you scroll, until `current_page == last_page`.
+
+### `GET /employees/summary`
+
+`200`, "Summary retrieved successfully.": `total`, `active`, `inactive`, `long_service`, `departments` (`name`, `total`, `long_service`; biggest first), `long_service_employees` (up to 5, longest first) and `recent_joiners` (up to 5, newest first). One request for the whole Dashboard and the chip counts, over everyone, not just the loaded pages.
 
 ### `GET /employees/{id}`
 
@@ -170,3 +191,11 @@ For `POST` and `PUT /employees`. Text is trimmed and the email lower-cased befor
 | `POST /auth/login` | 5 a minute | email + IP address |
 
 Going over gives `429` with `Retry-After`; the count starts again after a minute. The limits are constants in each module's service provider.
+
+## Swagger (interactive API docs)
+
+With the API running locally, open **http://127.0.0.1:8000/docs/api**: every endpoint, its parameters, rules and responses, generated from the code by [Scramble](https://scramble.dedoc.co) so it never drifts. Click **Authorize**, paste a token from `POST /auth/login`, and try any call. The raw OpenAPI 3.1 file is at `/docs/api.json`. Only served when `APP_ENV=local`.
+
+## Query log (Laravel Debugbar)
+
+In local development (`APP_DEBUG=true`, `DEBUGBAR_ENABLED=true`) every API request writes one file to `backend/storage/debugbar/` with its SQL queries, how many ran, duplicates and timings, the way to spot N+1 queries. Browse them at **http://127.0.0.1:8000/_debugbar/open**. A dev-only package: off in tests and never installed with `composer install --no-dev`.
