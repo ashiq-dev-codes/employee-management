@@ -29,7 +29,7 @@ A small but complete employee system: a **Laravel API** and a **Flutter app** wh
 - A shimmering skeleton while loading; error screens that say what went wrong (offline, too slow, too many requests, server error) with Retry; empty states with a way out.
 - Light and dark mode (System by default, or pick one; the choice is saved), and motion that switches off when the OS asks to reduce it.
 
-**Demo admin:** `admin@example.com` / `password` (seeded for local use only; see [Before production](#before-production)).
+**Demo admin:** `admin@example.com` / `password` (seeded for local use only; see [Before production](#before-production)). Debug builds of the app open Login with it already filled in.
 
 **The rule** lives in one place, the backend's `EmployeeTenurePolicy`: highlighted when `is_active` and the joining date is **before** today minus 5 years. Exactly 5 years is not highlighted, 5 years and 1 day is, and 29 February is handled. The app renders `is_highlighted`; it never recomputes it. Every case is listed in [spec §2](docs/spec.md#2-business-rule-the-core-of-the-exercise).
 

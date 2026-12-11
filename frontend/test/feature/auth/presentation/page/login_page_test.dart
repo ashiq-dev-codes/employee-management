@@ -81,6 +81,19 @@ void main() {
     expect(auth.state, isNot(isA<AuthSignedIn>()));
   });
 
+  // Tests run as a debug build, like `flutter run`.
+  testWidgets('debug builds start with the demo admin filled in', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+
+    expect(find.text('admin@example.com'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pump();
+
+    expect(auth.state, AuthSignedIn(user: admin));
+  });
+
   testWidgets('signs in and hands the user to the app', (tester) async {
     await pumpLogin(tester);
 

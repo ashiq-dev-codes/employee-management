@@ -6,6 +6,7 @@ import 'package:employee_management/shared/utils/exception/error_handler.dart';
 import 'package:employee_management/shared/utils/extension/motion_extension.dart';
 import 'package:employee_management/shared/utils/validation/validators.dart';
 import 'package:employee_management/shared/widgets/ui_states/message_banner.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -28,6 +29,17 @@ class _LoginFormState extends State<LoginForm> {
   final _password = TextEditingController();
   bool _obscure = true;
   bool _submitted = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // The seeded demo admin (backend AdminSeeder); release builds drop this.
+    if (kDebugMode) {
+      _email.text = 'admin@example.com';
+      _password.text = 'password';
+    }
+  }
 
   @override
   void dispose() {

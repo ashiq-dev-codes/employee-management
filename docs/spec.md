@@ -70,7 +70,7 @@ Table `personal_access_tokens` (Sanctum): one row per sign-in; only a SHA-256 ha
 
 Seed data:
 
-- One admin: `admin@example.com` / `password`. **Demo only**, documented in the README; change it before production.
+- One admin: `admin@example.com` / `password`. **Demo only**, documented in the README; change it before production. Debug builds of the app prefill Login with it; release builds don't.
 - About 20 employees, each with its user, covering **every row of the table in section 2**, including the exact-5-years and 5-years-plus-one-day edge cases (dates relative to today, so they stay correct whenever a reviewer runs it).
 
 ## 4. API

@@ -102,6 +102,7 @@ frontend/lib/
 ## UI rules (user-friendly, responsive, attractive, animated)
 
 - **Shell:** below 600 px a `NavigationBar` and the page's app bar carries Theme and the account; 600–1199 px a `NavigationRail`; from 1200 px the rail extends into a sidebar with the brand, Theme and the account at the foot. Login splits into a brand panel and the form from 840 px.
+- **Login in debug:** `LoginForm.initState` fills in the seeded demo admin under `if (kDebugMode)` (the zero_40 prefill); release builds drop it.
 - **Forms:** check on Save, then as the user types; show the server's `422` under the matching field and other failures in a `MessageBanner`; a spinner in the button while saving; `PopScope` asks "Discard changes?" before losing edits; destructive actions confirm with a red button.
 - **Page shape:** a `PageAppBar` (title and actions, aligned to the content gutters) stays through every state; below it a shimmering skeleton of the real layout while loading (`SkeletonShimmer`, not a lone spinner), then the content, an empty view, or an error view with **Retry**. Switch between states with corextra's `FadeSlideTransition`.
 - **Content:** stat cards, a search-and-filter toolbar pinned with `PinnedHeaderSliver`, a results line with the legend, then the employees. Tapping one opens `showEmployeeDetails()` from the loaded data (no extra request).
