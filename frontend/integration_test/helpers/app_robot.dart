@@ -1,9 +1,11 @@
 import 'package:employee_management/app.dart';
 import 'package:employee_management/core/config/config.dart';
 import 'package:employee_management/feature/auth/presentation/cubit/auth_cubit.dart';
+import 'package:employee_management/feature/employee/presentation/cubit/employee_list/employee_list_cubit.dart';
 import 'package:employee_management/feature/employee/presentation/widget/employee_list_page/employee_surface.dart';
 import 'package:employee_management/injection_container.dart';
 import 'package:employee_management/shared/utils/storage/app_storage.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,9 +64,16 @@ class AppRobot {
     await waitFor(_search);
   }
 
+  /// Types into the search box, then waits for the server's results: the
+  /// list asks only after a pause in typing (spec §5).
   Future<void> search(String text) async {
     await tester.enterText(_search, text);
-    await tester.pumpAndSettle();
+    final list = tester.element(_search).read<EmployeeListCubit>();
+    await waitUntil(
+      () =>
+          list.query.search == text.trim() && list.state is EmployeeListSuccess,
+      'the results for "$text"',
+    );
   }
 
   Future<void> fillForm({
@@ -172,7 +181,7 @@ class AppRobot {
   Finder get _signInButton => find.widgetWithText(FilledButton, 'Sign in');
 
   Finder get _search =>
-      find.widgetWithText(TextField, 'Search name, role or department');
+      find.widgetWithText(TextField, 'Search name, email, role or department');
 
   static String _two(int value) => value.toString().padLeft(2, '0');
 }

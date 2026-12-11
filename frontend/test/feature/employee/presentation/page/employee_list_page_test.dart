@@ -323,6 +323,8 @@ void main() {
     expect(repo.summaryCalls, 2);
     expect(find.text('Nadia Khan'), findsOneWidget);
     expect(find.text('Employee list updated.'), findsOneWidget);
+    // Then the pull header holds its "done" look a moment before closing.
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('tapping an employee opens their details', (tester) async {
