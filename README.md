@@ -94,10 +94,25 @@ Every frontend configuration first runs `adb reverse` for any connected Android 
 
 ## Run the tests
 
+Four layers, fastest first ([spec §7](docs/spec.md#7-tests-acceptance)), with one script:
+
 ```bash
-cd backend && php artisan test     # 102 tests: the rule table, sign-in and roles, 401 / 403 on every route, add / edit / delete, every validation rule, the data migration, 404 / 405 / 429 / 500
-cd frontend && flutter analyze && flutter test   # 115 tests: models, envelope, errors, sign-in (repo, cubits, token header, expiry), login page, shell sizes, dashboard, add / edit / delete, filters, 200% text
+scripts/test.sh            # everything: unit and API tests of both apps, then the automated run
+scripts/test.sh unit       # backend PHPUnit; Flutter analyze and test (about 10 seconds)
+scripts/test.sh e2e        # the whole app on macOS against a real API (about a minute after the first build)
+scripts/test.sh e2e chrome # …or on another device from `flutter devices`
 ```
+
+| Layer | Backend | Flutter |
+| --- | --- | --- |
+| **Unit: logic** (no database, network or screen) | `tests/Unit`: the 5-year rule table, `EmployeeService` and `AuthService` with in-memory repositories, `ApiResponse`'s error mapping | `test/`: models, cubits, validators, error messages, display text, token storage |
+| **Unit: API** | `tests/Feature`: every endpoint over Laravel's HTTP kernel and an in-memory database: sign-in and roles, 401 / 403 on every route, add / edit / delete, every validation rule, 404 / 405 / 429 / 500, the data migration | `test/`: each API call against a fake HTTP server (method, path, body, envelope), the token header and expiry |
+| **Widget** | | `test/`: login, shell sizes, dashboard, list, add / edit / delete, filters, 200% text at three widths |
+| **Automated (end-to-end)** | | `integration_test/`: the real app against `php artisan serve` on its own freshly seeded SQLite file: sign in, a restart that stays signed in, add → duplicate email → edit to ten years (now green, by the server) → inactive → delete, and the phone layout |
+
+Counts: 126 backend tests, 142 Flutter tests, 4 automated journeys.
+
+The automated run never touches your development database: it builds `backend/database/e2e.sqlite`, serves it on port 8001, and deletes it afterwards.
 
 ## Use MySQL instead of SQLite
 

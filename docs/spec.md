@@ -346,9 +346,26 @@ API-only Laravel with **self-contained modules**: everything a feature owns live
 
 ## 7. Tests (acceptance)
 
-Backend (PHPUnit):
+Four layers, fastest first. Each one catches what the one before it can't.
 
-- [x] Unit: every row of the section 2 table against `EmployeeTenurePolicy`, with fixed dates (incl. 29 Feb both ways).
+| Layer | What it proves | Where | Speed |
+| --- | --- | --- | --- |
+| **Unit: logic** | Rules and decisions, with no database, network or screen | `backend/tests/Unit`; Flutter models, cubits, utils in `frontend/test` | milliseconds |
+| **Unit: API** | Each endpoint (backend) and each API call (Flutter): path, body, envelope, status codes | `backend/tests/Feature` (Laravel's HTTP kernel, in-memory SQLite); Flutter data sources against a fake HTTP server | under a second each |
+| **Widget** | Screens with fake data: states, layout at three widths, 200% text | `frontend/test` | about a second each |
+| **Automated (end-to-end)** | The real app, the real API and a fresh seeded database, driven the way a user does it | `frontend/integration_test` | about a minute |
+
+One command runs them: `scripts/test.sh` (`unit`, `e2e`, or everything by default).
+
+Backend (PHPUnit), unit tests (logic):
+
+- [x] Every row of the section 2 table against `EmployeeTenurePolicy`, with fixed dates (incl. 29 Feb both ways).
+- [x] `EmployeeService` with an in-memory repository: years of service and highlight are worked out for "today"; an unknown id throws the not-found exception (show, update and delete), and nothing is written.
+- [x] `AuthService` with an in-memory user repository: unknown email, wrong password and a user with no password all fail with the **same** message; a non-admin with the right password is refused; a token is issued with the configured expiry and the device name (default `app`).
+- [x] `ApiResponse`: every error type maps to its status and message (`422` with `errors`, `401`, `404`, `429` keeps `Retry-After`, `500`); a `500` hides its details unless debug is on; Laravel's "No query results for model" never reaches the client.
+
+Backend, API tests (HTTP):
+
 - [x] Auth: login returns a token, `expires_at` and the user; unknown email and wrong password give the **same** `422`; an employee (even with a password) gets `403`; a user without a password can't sign in; attempt 6 in a minute gets `429`; `me` returns the user; `logout` revokes the token (then `me` is `401`); no token, a bad token and an expired token get the `401` envelope.
 - [x] Access: every employee endpoint is `401` without a token and `403` with an employee's token.
 - [x] List and show: `200` in the envelope, all employees sorted by name, exact JSON keys of section 4 (time frozen); `404` envelope for an unknown id; unknown routes and wrong methods use the envelope.
@@ -358,8 +375,12 @@ Backend (PHPUnit):
 - [x] Rate limit: request 61 in a minute from one user gets `429` with `Retry-After`; another user is unaffected; a minute later requests work again.
 - [x] Migration: v1 employees get users with their names and emails, and `down()` puts them back.
 
-Flutter:
+Flutter, unit tests (logic and API):
 
+- [x] API calls against a fake HTTP server: login sends the trimmed, lower-cased email and `device_name`, and reads the token and user; `me` and `logout` hit their paths; employees list, add (`POST`), edit (`PUT employees/{id}`) and delete send the right method, path and body; a response that isn't the envelope is an error.
+- [x] Token storage: save, read and delete in secure storage.
+- [x] Employee form cubit: add when there is no id, edit with one; saving → saved with the server's copy; a failure keeps the error; a second save while saving is ignored; editing a field clears the error.
+- [x] Display text: initials, role line, "Joined" / "Starts", "1 year" / "7 years", the screen-reader label.
 - [x] Models: `EmployeeModel` and `UserModel` read the API shapes; loose types convert, missing values never crash or turn a card green.
 - [x] Envelope and errors: `data` is read from a success body, any other shape is an error; every error cause in the States table gives its message; `422` field errors are read per field.
 - [x] Auth: no saved token → Login; saved token + `me` `200` → Home; `me` `401` → token deleted, Login with the expired message; server unreachable → Splash with Retry, token kept; sign in saves the token and its header is sent; sign out deletes it; a `401` on any later request → Login.
@@ -371,6 +392,13 @@ Flutter:
 - [x] Dashboard: stat counts, department bars and long-service list from a sample list; View all opens Employees on Long service.
 - [x] Widget: highlighted vs not; filters, search, sort, details, empty, no matches; theme menu.
 - [x] 200% text fits, without overflow, on Login, Dashboard, Employees, the form and the details at phone, tablet and desktop widths.
+
+Automated (end-to-end): the Flutter app on macOS against `php artisan serve` with its own SQLite file, migrated and seeded fresh for every run, so nothing touches the development database:
+
+- [x] Sign in: a wrong password shows the server's message under the email; the demo admin reaches the dashboard with the seeded counts.
+- [x] Session: a restarted app signs straight in with the saved token; after Sign out a restart shows Login.
+- [x] Employee lifecycle on a desktop window: add (today's date: not highlighted, a new `EMP-` code); a duplicate email shows the server's `422` under the field; edit the joining date to ten years ago → highlighted, by the server's answer; set inactive → not highlighted; delete → gone.
+- [x] Phone window: bottom bar, the Employees list, search, the details sheet, the full-screen add form.
 
 ## 8. Out of scope
 

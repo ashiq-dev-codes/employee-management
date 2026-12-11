@@ -132,7 +132,9 @@ frontend/lib/
 
 ## Tests
 
-- `test/` mirrors `lib/`.
+- `test/` mirrors `lib/`: unit tests (logic and API) and widget tests, all with fakes. `integration_test/` is the automated layer: the real app against a real API (spec §7).
+- **API calls:** each data source against `FakeApiServer` (`test/helpers/fake_api_server.dart`), plugged into the one `api` client as its `httpClientAdapter`: method, path, body, envelope parsing, errors passed up. **Token storage:** `FlutterSecureStorage.setMockInitialValues`.
+- **Automated (`integration_test/`):** `app_test.dart` holds the journeys (sign in, session across restarts, employee lifecycle, phone window); `helpers/app_robot.dart` drives the app by on-screen labels and waits for real answers (`waitFor`, never a fixed delay). Each journey starts signed out and makes its own data (a unique name and email), so the order doesn't matter. Run with `scripts/test.sh e2e`: it seeds a throwaway SQLite file and serves it on port 8001.
 - **Model:** `EmployeeModel.fromJson` reads the spec §4 shape; bad values read as null/defaults. **Envelope:** `extractListData` reads `data`; any other shape throws.
 - **Cubits** (`bloc_test`, fake `EmployeeRepo` / `FakeThemeRepo`): loading → success, loading → failure, refresh keeps the list on failure; filter, search and sort; theme starts from the saved choice, saves a new one, keeps it when saving fails.
 - **Theme storage:** `ThemeRepoImpl` against shared_preferences' in-memory store: nothing saved or an unknown value → System, a saved choice survives the next launch.

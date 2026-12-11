@@ -87,4 +87,7 @@ cd backend && php artisan test
 # frontend
 cd frontend && flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
 cd frontend && flutter analyze && flutter test
+
+# every test layer (spec §7): unit + API of both apps, then the full app against a real API
+scripts/test.sh            # or: scripts/test.sh unit | scripts/test.sh e2e [device]
 ```

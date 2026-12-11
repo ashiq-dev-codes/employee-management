@@ -89,7 +89,11 @@ backend/
 ├── config/sanctum.php     # Tokens only, 7-day expiry
 ├── database/seeders/DatabaseSeeder.php   # AdminSeeder, then EmployeeSeeder
 └── tests/
-    ├── Unit/Modules/Employee/EmployeeTenurePolicyTest.php
+    ├── Unit/
+    │   ├── Http/ApiResponseTest.php                  # Every error type → its status, message and headers
+    │   └── Modules/
+    │       ├── Auth/AuthServiceTest.php, Fakes/InMemoryUserRepository.php
+    │       └── Employee/EmployeeTenurePolicyTest.php, EmployeeServiceTest.php, Fakes/InMemoryEmployeeRepository.php
     ├── Feature/Modules/Auth/AuthApiTest.php
     └── Feature/Modules/Employee/
         ├── EmployeeApiTest.php                   # List, show, errors, rate limit
@@ -140,7 +144,7 @@ One envelope for everything (spec §4), built in two places only:
 
 ## Tests
 
-- **Unit:** `EmployeeTenurePolicy` against every row of spec §2 (exactly 5 years, 5 years + 1 day, inactive, future date, 29 Feb both ways) with fixed dates. No database.
+- **Unit (logic, no database):** `EmployeeTenurePolicy` against every row of spec §2 (exactly 5 years, 5 years + 1 day, inactive, future date, 29 Feb both ways) with fixed dates. `EmployeeService` and `AuthService` with the in-memory repositories in `tests/Unit/Modules/<Module>/Fakes/` (they implement the real `Contracts/` interfaces and record every write). `ApiResponse::fromThrowable()` for every error type. Models are built with `new`, never saved.
 - **Feature:** `RefreshDatabase` + frozen time (`$this->travelTo(...)`), signed in with `Sanctum::actingAs()` (`actingAsAdmin()` in `TestCase`), or with a real token where the token itself is under test:
   - Auth: login returns token, `expires_at` and user; unknown email and wrong password give the same `422`; employee (even with a password) `403`; no-password user can't sign in; attempt 6 `429`; `me`; `logout` revokes (then `401`); no, bad and expired token `401`.
   - Access: every employee endpoint `401` without a token, `403` with an employee's token, and the `401` envelope (not a redirect) without `Accept: application/json`.

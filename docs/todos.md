@@ -185,7 +185,7 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - [x] 🤖 Bugs caught by tests and the Chrome runs, all fixed: the table's ⋮ opened the details (a tap layer on top of it; the test now clicks the icon, fails on missed taps, and fails without the fix), Sign out did nothing (`null` menu value), empty department bars (0-height fill), login brand panel overflow at 200% text, a stale "Unauthenticated." snackbar on the login screen, centred titles on Apple platforms
 - [x] 🤖 Checked in Chrome against the real API at 375, 800 and 1400 px: wrong password (422), sign in, reload auto-login, add (incl. a duplicate email's 422), delete, revoked token → Login with the expired note, sign out
 - [x] 🤖 README, AGENTS files and spec §7 updated
-- [ ] ✍️ Run on macOS and the iOS simulator once, to see the token survive a restart in the Keychain
+- [ ] ✍️ Run on macOS and the iOS simulator once, to see the token survive a restart in the Keychain (macOS: proven by the automated "session" journey; the iOS simulator is still to do)
 - [x] 🤖 Retake the README screenshots (headless Chrome, real API): login (phone + wide), dashboard (desktop + phone, light + dark), Employees, the edit form, the delete confirmation, details, the add form on a phone, server unreachable
 
 **Explain it back**
@@ -202,6 +202,23 @@ Rough time: 0–2 ≈ 3 h · 3–4 ≈ 3 h · 5–6 ≈ 1.5 h.
 - Why did Sign out do nothing when the menu item's value was `null`?
 - Why did clicking ⋮ open the details, and why did the widget test still pass? What does `hitTestWarningShouldBeFatal` add?
 - Where does the layout switch between bottom bar, rail and sidebar, and why by window width, not by device?
+
+## Phase 5e — Test layers: unit (logic + API) and automated (full app)
+
+- [x] 🤖 Spec §7 first: four layers (unit logic, unit API, widget, automated end-to-end), what each proves, one command
+- [x] 🤖 Backend unit tests: `EmployeeService`, `AuthService` (in-memory repositories), `ApiResponse` error mapping → 126 backend tests
+- [x] 🤖 Flutter unit tests: the two API data sources against a shared fake HTTP server, token storage, `EmployeeFormCubit`, display text → 142 Flutter tests
+- [x] 🤖 Automated: `integration_test` journeys (sign in, session across restarts, employee lifecycle, phone window) against a real API on a throwaway database → 4 journeys, about 35 s on macOS. First runs caught three test bugs (a name also in the search box, `setSurfaceSize` not changing MediaQuery, the form dialog containing the date picker's field) and one script bug (a `kill` in the cleanup failing the run under `set -e`)
+- [x] 🤖 `scripts/test.sh`: unit and API tests of both apps, then the automated run
+- [x] 🤖 README, AGENTS files: how to run each layer
+
+**Explain it back**
+
+- What does each layer catch that the one before can't? Why not test everything end-to-end?
+- Why do the backend unit tests use in-memory repositories instead of the database, and what do the API tests then add?
+- How does a Flutter data-source test check the request without a server?
+- Why does the automated run use its own SQLite file, and why `--no-reload` on `artisan serve`?
+- How does the automated test prove the highlight comes from the server and not from Dart?
 
 ## Phase 6 — Submit
 
