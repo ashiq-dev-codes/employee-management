@@ -61,14 +61,13 @@ Every answer, success or error, has the same three keys:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/auth/login -H 'Accept: application/json' \
-  -d email=admin@example.com -d password=password -d device_name=Terminal
+  -d email=admin@example.com -d password=password
 ```
 
 | Field | Required | Notes |
 | --- | --- | --- |
 | `email` | yes | Trimmed and lower-cased first |
 | `password` | yes | |
-| `device_name` | no | Names the token (the app sends the platform, e.g. "macOS"); default `app` |
 
 `200`, "Signed in successfully.":
 

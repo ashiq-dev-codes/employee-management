@@ -25,7 +25,6 @@ final class AuthController
             new AuthTokenResource($this->service->login(
                 $request->validated('email'),
                 $request->validated('password'),
-                $request->validated('device_name'),
             )),
             'Signed in successfully.',
         );

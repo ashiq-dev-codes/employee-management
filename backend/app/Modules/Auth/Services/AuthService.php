@@ -21,14 +21,15 @@ final class AuthService implements AuthServiceInterface
 {
     private const INVALID_CREDENTIALS = 'These credentials do not match our records.';
 
-    private const DEFAULT_DEVICE_NAME = 'app';
+    // Sanctum stores a name with every token; this app has one kind of token.
+    private const TOKEN_NAME = 'app';
 
     // A bcrypt hash of a random string nobody knows: checked when there is no real hash to check.
     private const DUMMY_HASH = '$2y$12$F1.c4DwtDgPKKVf9C7wdw.HAPiSlw6s4FpuH7Mc.Zo0ORXajq.L9C';
 
     public function __construct(private readonly UserRepositoryInterface $users) {}
 
-    public function login(string $email, string $password, ?string $deviceName): NewAccessToken
+    public function login(string $email, string $password): NewAccessToken
     {
         $user = $this->users->findByEmail($email);
 
@@ -40,7 +41,7 @@ final class AuthService implements AuthServiceInterface
             throw new AdminOnlyException;
         }
 
-        return $this->users->createToken($user, $deviceName ?? self::DEFAULT_DEVICE_NAME, $this->tokenExpiry());
+        return $this->users->createToken($user, self::TOKEN_NAME, $this->tokenExpiry());
     }
 
     public function logout(User $user): void

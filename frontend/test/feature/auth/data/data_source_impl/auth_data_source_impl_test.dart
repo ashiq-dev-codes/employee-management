@@ -26,7 +26,7 @@ void main() {
   setUp(launchStorage);
 
   test(
-    'login posts the cleaned email and a device name, then reads the user',
+    'login posts the cleaned email and the password, then reads the user',
     () async {
       answerWith(
         FakeApiServer(
@@ -48,7 +48,6 @@ void main() {
       expect(server.lastRequest.data, {
         'email': 'admin@example.com',
         'password': 'password',
-        'device_name': isA<String>(),
       });
       expect(user.email, 'admin@example.com');
       expect(AppConfig.token, '1|abc', reason: 'kept by AppInterceptor');

@@ -99,7 +99,7 @@ Laravel Sanctum **API tokens**. The app sends `Authorization: Bearer <token>` on
 
 ### `POST /api/auth/login`
 
-Body: `{"email": "admin@example.com", "password": "password", "device_name": "Chrome"}`. `device_name` is optional (max 100) and names the token.
+Body: `{"email": "admin@example.com", "password": "password"}`. Any other field is ignored.
 
 `200`, message "Signed in successfully.":
 
@@ -362,7 +362,7 @@ Backend (PHPUnit), unit tests (logic):
 
 - [x] Every row of the section 2 table against `EmployeeTenurePolicy`, with fixed dates (incl. 29 Feb both ways).
 - [x] `EmployeeService` with an in-memory repository: years of service and highlight are worked out for "today"; an unknown id throws the not-found exception (show, update and delete), and nothing is written.
-- [x] `AuthService` with an in-memory user repository: unknown email, wrong password and a user with no password all fail with the **same** message; a non-admin with the right password is refused; a token is issued with the configured expiry and the device name (default `app`).
+- [x] `AuthService` with an in-memory user repository: unknown email, wrong password and a user with no password all fail with the **same** message; a non-admin with the right password is refused; a token is issued with the configured expiry.
 - [x] `ApiResponse`: every error type maps to its status and message (`422` with `errors`, `401`, `404`, `429` keeps `Retry-After`, `500`); a `500` hides its details unless debug is on; Laravel's "No query results for model" never reaches the client.
 
 Backend, API tests (HTTP):
@@ -378,7 +378,7 @@ Backend, API tests (HTTP):
 
 Flutter, unit tests (logic and API):
 
-- [x] API calls against a fake HTTP server: login sends the trimmed, lower-cased email and `device_name`, and reads the token and user; `me` and `logout` hit their paths; employees list, add (`POST`), edit (`PUT employees/{id}`) and delete send the right method, path and body; a response that isn't the envelope is an error.
+- [x] API calls against a fake HTTP server: login sends the trimmed, lower-cased email and the password, and reads the token and user; `me` and `logout` hit their paths; employees list, add (`POST`), edit (`PUT employees/{id}`) and delete send the right method, path and body; a response that isn't the envelope is an error.
 - [x] Token storage: save, read and delete in secure storage.
 - [x] Employee form cubit: add when there is no id, edit with one; saving → saved with the server's copy; a failure keeps the error; a second save while saving is ignored; editing a field clears the error.
 - [x] Display text: initials, role line, "Joined" / "Starts", "1 year" / "7 years", the screen-reader label.

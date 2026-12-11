@@ -41,7 +41,7 @@ frontend/lib/
 │   └── enum/employee/            # employee_filter.dart (All · Long service · Active · Inactive), employee_sort.dart
 ├── feature/auth/
 │   ├── auth_injection.dart                          # AuthCubit (one for the app), repo, data source
-│   ├── domain/param/log_in_param.dart               # the sign-in body: email, password, device name
+│   ├── domain/param/log_in_param.dart               # the sign-in body: email, password
 │   ├── domain/data_source/auth_data_source.dart     # login, autoLogin (GET auth/me), logout
 │   ├── domain/repo/auth_repo.dart                   # the same three, for the cubit
 │   ├── data/                                        # their implementations (the repo passes calls through)

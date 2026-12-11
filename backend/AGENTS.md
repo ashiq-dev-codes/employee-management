@@ -50,7 +50,7 @@ backend/
 │   ├── Repositories/
 │   │   ├── Contracts/UserRepositoryInterface.php
 │   │   └── UserRepository.php                    # Find by email, create / revoke tokens
-│   ├── Requests/LoginRequest.php                 # email (trimmed, lower-cased), password, device_name
+│   ├── Requests/LoginRequest.php                 # email (trimmed, lower-cased), password
 │   ├── Resources/UserResource.php, AuthTokenResource.php
 │   ├── Routes/api.php                            # Route::prefix('api/auth')
 │   └── Services/

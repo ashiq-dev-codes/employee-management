@@ -38,7 +38,7 @@ final class AuthApiTest extends TestCase
 
     public function test_login_returns_a_token_its_expiry_and_the_user(): void
     {
-        $response = $this->login('admin@example.com', UserFactory::ADMIN_PASSWORD, ['device_name' => 'Chrome']);
+        $response = $this->login('admin@example.com', UserFactory::ADMIN_PASSWORD);
 
         $response->assertOk()
             ->assertExactJsonStructure(['status', 'message', 'data' => ['token', 'token_type', 'expires_at', 'user']])
@@ -52,7 +52,7 @@ final class AuthApiTest extends TestCase
                 ],
             ]);
         $this->assertExactUserKeys($response->json('data.user'));
-        $this->assertDatabaseHas('personal_access_tokens', ['tokenable_id' => $this->admin->id, 'name' => 'Chrome']);
+        $this->assertDatabaseHas('personal_access_tokens', ['tokenable_id' => $this->admin->id, 'name' => 'app']);
         $this->withToken($response->json('data.token'))->getJson('/api/auth/me')->assertOk();
     }
 
@@ -102,9 +102,9 @@ final class AuthApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonPath('errors.email', ['Enter a valid email address.']);
 
+        // An older app that still sends device_name keeps working: extra fields are ignored.
         $this->login('admin@example.com', UserFactory::ADMIN_PASSWORD, ['device_name' => str_repeat('a', 101)])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('device_name');
+            ->assertOk();
     }
 
     public function test_attempt_6_in_a_minute_for_one_email_gets_429(): void

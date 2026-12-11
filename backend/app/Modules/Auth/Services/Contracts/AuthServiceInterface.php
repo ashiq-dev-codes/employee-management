@@ -17,7 +17,7 @@ interface AuthServiceInterface
      * @throws ValidationException unknown email, wrong password or a user with no password
      * @throws AdminOnlyException right password, but not an admin
      */
-    public function login(string $email, string $password, ?string $deviceName): NewAccessToken;
+    public function login(string $email, string $password): NewAccessToken;
 
     public function logout(User $user): void;
 }

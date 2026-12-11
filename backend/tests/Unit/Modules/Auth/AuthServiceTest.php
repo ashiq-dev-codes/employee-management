@@ -50,7 +50,7 @@ final class AuthServiceTest extends TestCase
     public function test_bad_credentials_all_get_the_same_answer(string $email, string $password): void
     {
         try {
-            $this->service->login($email, $password, null);
+            $this->service->login($email, $password);
             $this->fail('Expected a ValidationException.');
         } catch (ValidationException $e) {
             // The same field and wording every time, so the answer never reveals which emails exist.
@@ -66,7 +66,7 @@ final class AuthServiceTest extends TestCase
         $this->expectExceptionMessage('Only admins can use this app.');
 
         try {
-            $this->service->login('asha@example.com', 'secret-pass', null);
+            $this->service->login('asha@example.com', 'secret-pass');
         } finally {
             $this->assertSame([], $this->users->issuedTokens);
         }
@@ -76,19 +76,12 @@ final class AuthServiceTest extends TestCase
     {
         config(['sanctum.expiration' => 60]);
 
-        $token = $this->service->login('admin@example.com', 'secret-pass', null);
+        $token = $this->service->login('admin@example.com', 'secret-pass');
 
         $this->assertSame('1|plain-text-token', $token->plainTextToken);
         $this->assertCount(1, $this->users->issuedTokens);
         $this->assertSame('app', $this->users->issuedTokens[0]['name']);
         $this->assertEquals(CarbonImmutable::parse('2026-12-11 11:00'), $this->users->issuedTokens[0]['expires_at']);
-    }
-
-    public function test_the_token_is_named_after_the_device(): void
-    {
-        $this->service->login('admin@example.com', 'secret-pass', 'Chrome');
-
-        $this->assertSame('Chrome', $this->users->issuedTokens[0]['name']);
     }
 
     public function test_logout_revokes_the_current_token(): void

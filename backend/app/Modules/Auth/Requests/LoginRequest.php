@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
 /**
- * The sign-in body: email, password and an optional device name for the token.
+ * The sign-in body: email and password.
  */
 final class LoginRequest extends FormRequest
 {
@@ -17,7 +17,6 @@ final class LoginRequest extends FormRequest
         return [
             'email' => ['bail', 'required', 'string', 'email', 'max:255'],
             'password' => ['bail', 'required', 'string'],
-            'device_name' => ['nullable', 'string', 'max:100'],
         ];
     }
 
